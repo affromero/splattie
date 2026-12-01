@@ -1,0 +1,26 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "ignoreWorkspaces": [
+    "packages/splattie-widget"
+  ],
+  "workspaces": {
+    ".": {
+      "entry": [
+        "eslint.config.mjs"
+      ]
+    },
+    "apps/web": {
+      "entry": [
+        "public/splattie-format.js!",
+        "e2e/**/*.spec.ts",
+        "src/**/__tests__/*.test.ts"
+      ],
+      "project": [
+        "src/**/*.{ts,tsx}",
+        "public/splattie-format.js",
+        "e2e/**/*.ts",
+        "*.config.{ts,mjs}"
+      ]
+    }
+  }
+}

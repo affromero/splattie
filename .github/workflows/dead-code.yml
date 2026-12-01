@@ -1,0 +1,25 @@
+---
+name: Dead code
+on:
+    pull_request:
+    push:
+        branches: [main]
+    schedule:
+        - cron: 19 9 * * 2
+    workflow_dispatch:
+permissions:
+    contents: read
+concurrency:
+    group: dead-code-${{ github.ref }}
+    cancel-in-progress: true
+jobs:
+    dead-code:
+        name: Dead code
+        runs-on: ubuntu-latest
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false
+            - name: Check out the pinned widget workspace
+              run: git submodule update --init packages/splattie-widget
+            - uses: affromero/repo-maintenance@99e7b7d0dc065123046feb337165b3aedc7f1715 # v1.0.17
