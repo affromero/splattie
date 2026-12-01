@@ -1,0 +1,149 @@
+{
+  "version": 1,
+  "findings": [
+    {
+      "tool": "knip",
+      "mode": "all",
+      "file": "apps/web/package.json",
+      "kind": "dependencies",
+      "name": "@afromero/splattie-widget",
+      "reason": "The parent workspace builds the pinned widget into a browser script via npm run build:widget."
+    },
+    {
+      "tool": "knip",
+      "mode": "all",
+      "file": "apps/web/package.json",
+      "kind": "dependencies",
+      "name": "@mkkellogg/gaussian-splats-3d",
+      "reason": "Existing renderer dependency with a local ambient module declaration. Review the renderer build and bundled assets before removal."
+    },
+    {
+      "tool": "knip",
+      "mode": "all",
+      "file": "apps/web/package.json",
+      "kind": "dependencies",
+      "name": "@playcanvas/splat-transform",
+      "reason": "The Python compression adapter invokes this executable via npx."
+    },
+    {
+      "tool": "knip",
+      "mode": "all",
+      "file": "apps/web/package.json",
+      "kind": "dependencies",
+      "name": "@sparkjsdev/spark",
+      "reason": "Existing renderer dependency. Verify the shipped widget and renderer bundle rebuilds before removing the web declaration."
+    },
+    {
+      "tool": "knip",
+      "mode": "all",
+      "file": "apps/web/package.json",
+      "kind": "dependencies",
+      "name": "gaussian-splat-renderer-for-lam",
+      "reason": "Existing renderer dependency. Verify the standalone renderer build and shipped demo before removing it."
+    },
+    {
+      "tool": "knip",
+      "mode": "all",
+      "file": "apps/web/package.json",
+      "kind": "dependencies",
+      "name": "three",
+      "reason": "Existing renderer dependency. Verify the browser bundles and their external Three.js requirements before removing it."
+    },
+    {
+      "tool": "knip",
+      "mode": "all",
+      "file": "apps/web/package.json",
+      "kind": "devDependencies",
+      "name": "@types/three",
+      "reason": "Existing renderer type dependency. Review alongside the Three.js declaration."
+    },
+    {
+      "tool": "knip",
+      "mode": "all",
+      "file": "apps/web/package.json",
+      "kind": "devDependencies",
+      "name": "eslint-config-next",
+      "reason": "The root eslint.config.mjs imports Next.js rules, and the web workspace declares the dependency."
+    },
+    {
+      "tool": "knip",
+      "mode": "all",
+      "file": "apps/web/src/components/upload/SegmentationCanvas.tsx",
+      "kind": "files",
+      "name": "apps/web/src/components/upload/SegmentationCanvas.tsx",
+      "reason": "Existing disconnected upload UI. Keep it in the baseline pending a review of the upload and segmentation flow."
+    },
+    {
+      "tool": "knip",
+      "mode": "all",
+      "file": "apps/web/src/hooks/useGazeTracker.ts",
+      "kind": "files",
+      "name": "apps/web/src/hooks/useGazeTracker.ts",
+      "reason": "Existing disconnected gaze tracking hook. Review alongside the renderer interaction code before removal."
+    },
+    {
+      "tool": "knip",
+      "mode": "all",
+      "file": "apps/web/src/lib/admin-stats.ts",
+      "kind": "types",
+      "name": "StatsSummary",
+      "reason": "Existing unreferenced analytics type export. Review its contract before narrowing the module exports."
+    },
+    {
+      "tool": "knip",
+      "mode": "all",
+      "file": "apps/web/src/lib/api-client.ts",
+      "kind": "exports",
+      "name": "checkHealth",
+      "reason": "Existing unreferenced API client export. Review its caller contract separately from adding the scanner."
+    },
+    {
+      "tool": "knip",
+      "mode": "all",
+      "file": "apps/web/src/lib/api-client.ts",
+      "kind": "exports",
+      "name": "generateHead",
+      "reason": "Existing unreferenced API client export. Review the head generator caller contract separately from adding the scanner."
+    },
+    {
+      "tool": "knip",
+      "mode": "all",
+      "file": "apps/web/src/lib/api-client.ts",
+      "kind": "exports",
+      "name": "segmentImage",
+      "reason": "Existing unreferenced API client export. Review alongside the upload and segmentation flow."
+    },
+    {
+      "tool": "knip",
+      "mode": "all",
+      "file": "apps/web/src/lib/sam-client.ts",
+      "kind": "exports",
+      "name": "maskToBlob",
+      "reason": "Existing unreferenced mask conversion export. Review alongside the upload and segmentation flow."
+    },
+    {
+      "tool": "knip",
+      "mode": "all",
+      "file": "apps/web/src/types/api.ts",
+      "kind": "types",
+      "name": "GpuStatus",
+      "reason": "Existing unreferenced API type export. Review the client contract before narrowing exports."
+    },
+    {
+      "tool": "knip",
+      "mode": "all",
+      "file": "apps/web/src/types/api.ts",
+      "kind": "types",
+      "name": "MethodInfo",
+      "reason": "Existing unreferenced API type export. Review the client contract before narrowing exports."
+    },
+    {
+      "tool": "knip",
+      "mode": "all",
+      "file": "eslint.config.mjs",
+      "kind": "unlisted",
+      "name": "eslint-config-next",
+      "reason": "The root eslint.config.mjs imports Next.js rules, and the web workspace declares the dependency."
+    }
+  ]
+}
