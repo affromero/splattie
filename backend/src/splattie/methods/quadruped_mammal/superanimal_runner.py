@@ -7,11 +7,11 @@ deeplabcut's deps conflict with the backend's numpy<2 pin.
 
 import sys
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 import deeplabcut
 import imageio.v2 as imageio
 import numpy as np
-import pandas as pd
 
 
 def main() -> None:
@@ -24,20 +24,20 @@ def main() -> None:
         writer.append_data(imageio.imread(frame)[..., :3])
     writer.close()
 
-    out = views / "dlc_out"
-    out.mkdir(exist_ok=True)
-    deeplabcut.video_inference_superanimal(
-        videos=[video],
-        superanimal_name="superanimal_quadruped",
-        model_name="hrnet_w32",
-        detector_name="fasterrcnn_resnet50_fpn_v2",
-        dest_folder=str(out),
-        max_individuals=1,
-        batch_size=4,
-        create_labeled_video=False,
-        plot_bboxes=False,
-    )
-    frame_table = pd.read_hdf(min(out.glob("*.h5")))
+    # DeepLabCut writes artifacts and also returns the live prediction frames.
+    with TemporaryDirectory(prefix="dlc_out-", dir=views) as out:
+        predictions = deeplabcut.video_inference_superanimal(
+            videos=[video],
+            superanimal_name="superanimal_quadruped",
+            model_name="hrnet_w32",
+            detector_name="fasterrcnn_resnet50_fpn_v2",
+            dest_folder=out,
+            max_individuals=1,
+            batch_size=4,
+            create_labeled_video=False,
+            plot_bboxes=False,
+        )
+    frame_table = predictions[video]
     columns = frame_table.columns
     levels = columns.names
     scorer = columns.levels[0][0]
