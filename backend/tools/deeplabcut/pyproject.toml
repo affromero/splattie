@@ -6,7 +6,7 @@ dependencies = ["deeplabcut>=3.0", "numpy>=1.23,<2", "pillow>=13.0.0", "torch==2
 
 [tool.uv]
 # DeepLabCut's filelock<3.16 constraint predates the current security fixes.
-override-dependencies = ["filelock==4.2.1"]
+override-dependencies = ["filelock==4.3.2"]
 
 [[tool.uv.index]]
 explicit = true
