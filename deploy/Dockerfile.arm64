@@ -1,0 +1,13 @@
+ARG CPU_IMAGE=splattie-cpu:local
+FROM ${CPU_IMAGE} AS source
+FROM source
+COPY --from=source /root/.local/share/uv/python/ /opt/runtime/python/
+COPY --from=source /root/.local/bin/uv /usr/local/bin/uv
+RUN set -eu; cd /app/backend/.venv; \
+    target="$(readlink bin/python)"; \
+    test "${target#/root/.local/share/uv/python/}" != "$target"; \
+    ln -sfn "/opt/runtime/python/${target#/root/.local/share/uv/python/}" bin/python; \
+    sed -i 's|/root/.local/share/uv/python/|/opt/runtime/python/|g' pyvenv.cfg
+ENV HOME=/tmp UV_CACHE_DIR=/tmp/uv-cache UV_OFFLINE=1 PYTHONDONTWRITEBYTECODE=1
+USER 65532:65532
+RUN test ! -r /root && test ! -w /app/backend && uv --version && uvicorn --version
