@@ -88,8 +88,8 @@ jobs:
                   export SPLATTIE_IMAGE_TAG="$GITHUB_SHA-arm64"
                   export SPLATTIE_WEB_IMAGE="ghcr.io/$OWNER/splattie-web"
                   export SPLATTIE_BACKEND_IMAGE=splattie-cpu
-                  docker compose -p splattie -f deploy/docker-compose.prod.yml build \
-                    --provenance=false web backend
+                  BUILDX_NO_DEFAULT_ATTESTATIONS=1 docker compose -p splattie \
+                    -f deploy/docker-compose.prod.yml build web backend
                   docker build --network none --provenance=false \
                     --build-arg CPU_IMAGE="splattie-cpu:$SPLATTIE_IMAGE_TAG" \
                     -t "ghcr.io/$OWNER/splattie-backend:$SPLATTIE_IMAGE_TAG" \
