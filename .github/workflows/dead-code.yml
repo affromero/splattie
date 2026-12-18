@@ -22,4 +22,4 @@ jobs:
                   persist-credentials: false
             - name: Check out the pinned widget workspace
               run: git submodule update --init packages/splattie-widget
-            - uses: affromero/repo-maintenance@99e7b7d0dc065123046feb337165b3aedc7f1715 # v1.0.17
+            - uses: affromero/repo-maintenance@fde76e9ca72cd8066aee470501cb83bb6c698201 # v1.0.19
