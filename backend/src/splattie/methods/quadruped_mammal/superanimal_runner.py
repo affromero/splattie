@@ -9,9 +9,23 @@ import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-import deeplabcut
-import imageio.v2 as imageio
-import numpy as np
+
+def _disable_pytables_pickle() -> None:
+    """Disable PyTables auto-unpickling (GHSA-3r7g-mq96-7hhc) whenever PyTables is present."""
+    try:
+        import tables
+    except ImportError:
+        return
+    params = getattr(tables, "parameters", None)
+    if params is not None and hasattr(params, "ALLOW_PICKLE"):
+        params.ALLOW_PICKLE = False
+
+
+_disable_pytables_pickle()
+
+import deeplabcut  # noqa: E402
+import imageio.v2 as imageio  # noqa: E402
+import numpy as np  # noqa: E402
 
 
 def main() -> None:

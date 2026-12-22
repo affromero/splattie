@@ -133,13 +133,15 @@ def _write_synthetic_gnm_workspace(workspace: Path) -> tuple[Path, Path]:
     return mesh_pkg, ckpt
 
 
-def test_gnm_bound_implements_protocol_and_registers_without_overriding_lam() -> None:
+def test_gnm_bound_implements_protocol_and_is_default_head_method() -> None:
     method = GNMBoundHeadMethod()
     assert isinstance(method, AssetGenerationMethod)
     assert method.info.id == "gnm-bound-3dgs"
     assert method.info.asset_type is AssetType.head
     assert registry.get("gnm-bound-3dgs").info.id == "gnm-bound-3dgs"
-    assert registry.for_asset_type(AssetType.head).info.id == "lam"
+    assert registry.for_asset_type(AssetType.head).info.id == "gnm-bound-3dgs"
+    assert registry.default_method_id == "gnm-bound-3dgs"
+    assert registry.get("lam").info.id == "lam"
 
 
 def test_gnm_bound_generate_raises_when_workspace_unconfigured(monkeypatch: pytest.MonkeyPatch) -> None:

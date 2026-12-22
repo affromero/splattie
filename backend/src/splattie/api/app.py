@@ -16,10 +16,10 @@ from splattie.methods.object.method import ObjectRigMethod
 from splattie.methods.quadruped_mammal.method import QuadrupedMammalMethod
 
 # Keep explicit references so method modules are imported and registry decorators run.
-# LAMMethod stays registered first for AssetType.head so default head selection is unchanged.
+# GNMBoundHeadMethod is the primary head method; LAMMethod remains available as an opt-in variant.
 _REGISTERED_METHOD_CLASSES = (
-    LAMMethod,
     GNMBoundHeadMethod,
+    LAMMethod,
     LHMMethod,
     ObjectRigMethod,
     QuadrupedMammalMethod,

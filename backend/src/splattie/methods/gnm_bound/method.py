@@ -40,7 +40,7 @@ def require_gnm_bound_workspace(workspace_dir: Path | None = None) -> tuple[Path
     return mesh_pkg, model_ckpt
 
 
-@registry.register_variant
+@registry.register
 class GNMBoundHeadMethod:
     """GNM v4 triangle-bound multi-expression 3DGS head method for local Apple Silicon MPS or CUDA."""
 

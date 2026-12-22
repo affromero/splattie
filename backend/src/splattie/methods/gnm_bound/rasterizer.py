@@ -244,13 +244,19 @@ def _composite_tiles(
             alpha = (op_p[g_sub][:, None, :] * torch.exp(-power.clamp(min=0.0, max=20.0))).clamp(max=0.99)
             alpha = torch.where(power < 12.0, alpha, torch.zeros_like(alpha))
             t_incl = torch.cumprod((1.0 - alpha).clamp(min=1e-5), dim=-1)
-            t_local = torch.cat([torch.ones((chunk, n_pix, 1), device=device, dtype=alpha.dtype), t_incl[:, :, :-1]], dim=-1)
+            t_local = torch.cat(
+                [torch.ones((chunk, n_pix, 1), device=device, dtype=alpha.dtype), t_incl[:, :, :-1]], dim=-1
+            )
             rgb_acc = rgb_acc + torch.bmm(trans[:, :, None] * t_local * alpha, col_p[g_sub])
             trans = trans * t_incl[:, :, -1]
             if float(trans.max().item()) < 0.005:
                 break
 
-        tile_rgb = (rgb_acc + trans[:, :, None] * bg_color[None, None, :]).reshape(chunk, tile_size, tile_size, 3).permute(0, 3, 1, 2)
+        tile_rgb = (
+            (rgb_acc + trans[:, :, None] * bg_color[None, None, :])
+            .reshape(chunk, tile_size, tile_size, 3)
+            .permute(0, 3, 1, 2)
+        )
         tile_a = (1.0 - trans).reshape(chunk, 1, tile_size, tile_size)
         for ci, tid in enumerate(tids_c.tolist()):
             y0, x0 = (tid // n_tx) * tile_size, (tid % n_tx) * tile_size

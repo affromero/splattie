@@ -92,11 +92,7 @@ def eval_bound_gaussians(
     t2 = np.cross(normal, t1)
     r_tri = np.stack([t1, t2, normal], axis=-1)
 
-    p_tri = (
-        bary[:, 0:1] * v0[tri_ids]
-        + bary[:, 1:2] * v1[tri_ids]
-        + bary[:, 2:3] * v2[tri_ids]
-    )
+    p_tri = bary[:, 0:1] * v0[tri_ids] + bary[:, 1:2] * v1[tri_ids] + bary[:, 2:3] * v2[tri_ids]
     r_parent = r_tri[tri_ids]
     xyz = (p_tri + np.einsum("nij,nj->ni", r_parent, local_offsets)).astype(np.float32)
     if local_quats is None:
@@ -222,11 +218,7 @@ def prune_beard_rim_specks(
     rgb: Float[npt.NDArray[np.float32], "n 3"],
 ) -> Bool[npt.NDArray[np.bool_], "n"]:
     """Return a keep mask dropping pure-white background specks on the lower beard rim."""
-    is_white_speck = (
-        (tri_regions == int(GNMRegion.BEARD_JAW))
-        & (xyz[:, 1] < -0.082)
-        & (rgb.min(axis=1) > 0.85)
-    )
+    is_white_speck = (tri_regions == int(GNMRegion.BEARD_JAW)) & (xyz[:, 1] < -0.082) & (rgb.min(axis=1) > 0.85)
     return ~is_white_speck
 
 
@@ -275,9 +267,7 @@ def write_dc_ply(
     header = (
         "ply\n"
         "format binary_little_endian 1.0\n"
-        f"element vertex {n_splats}\n"
-        + "".join(f"property float {name}\n" for name in prop_names)
-        + "end_header\n"
+        f"element vertex {n_splats}\n" + "".join(f"property float {name}\n" for name in prop_names) + "end_header\n"
     ).encode("ascii")
     dtype = np.dtype([(name, "<f4") for name in prop_names])
     buf = np.zeros(n_splats, dtype=dtype)

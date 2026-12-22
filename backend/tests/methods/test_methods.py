@@ -104,12 +104,12 @@ def test_registry_get() -> None:
 
 
 def test_registry_default() -> None:
-    assert registry.default_method_id == "lam"
+    assert registry.default_method_id == "gnm-bound-3dgs"
 
 
 def test_registry_for_asset_type() -> None:
     """Endpoints select by category; the registry resolves the method behind it."""
-    assert registry.for_asset_type(AssetType.head).info.id == "lam"
+    assert registry.for_asset_type(AssetType.head).info.id == "gnm-bound-3dgs"
     assert registry.for_asset_type(AssetType.body).info.id == "lhm"
     assert registry.for_asset_type(AssetType.object).info.id == "trellis-puppeteer"
     assert registry.for_asset_type(AssetType.quadruped_mammal).info.id == "trellis-smal-quadruped"

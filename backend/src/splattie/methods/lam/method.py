@@ -163,7 +163,7 @@ def _load_model():
     return model, cfg
 
 
-@registry.register
+@registry.register_variant
 class LAMMethod:
     """LAM: Large Avatar Model for one-shot animatable Gaussian heads."""
 
