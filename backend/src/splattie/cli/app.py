@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import tyro
 
-from splattie.cli import batch, bundle_tools, demos, flame_exports, object_bundle
+from splattie.cli import batch, bundle_tools, demos, flame_exports, gnm_head, object_bundle
 
 
 def main() -> None:
@@ -16,6 +16,7 @@ def main() -> None:
     tyro.extras.subcommand_cli_from_dict(
         {
             "add-manifest": bundle_tools.add_manifest,
+            "bundle-gnm-head": gnm_head.bundle_gnm_head,
             "downsample": bundle_tools.downsample,
             "export-arkit-basis": flame_exports.export_arkit_basis,
             "export-expression-basis": flame_exports.export_expression_basis,

@@ -9,13 +9,21 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 
 from splattie.api.routes import generate, health, models, segment, stats
+from splattie.methods.gnm_bound.method import GNMBoundHeadMethod
 from splattie.methods.lam.method import LAMMethod
 from splattie.methods.lhm.method import LHMMethod
 from splattie.methods.object.method import ObjectRigMethod
 from splattie.methods.quadruped_mammal.method import QuadrupedMammalMethod
 
 # Keep explicit references so method modules are imported and registry decorators run.
-_REGISTERED_METHOD_CLASSES = (LAMMethod, LHMMethod, ObjectRigMethod, QuadrupedMammalMethod)
+# LAMMethod stays registered first for AssetType.head so default head selection is unchanged.
+_REGISTERED_METHOD_CLASSES = (
+    LAMMethod,
+    GNMBoundHeadMethod,
+    LHMMethod,
+    ObjectRigMethod,
+    QuadrupedMammalMethod,
+)
 
 
 def create_app() -> FastAPI:
