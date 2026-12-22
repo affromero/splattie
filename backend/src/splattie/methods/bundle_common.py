@@ -293,14 +293,14 @@ def bundle_splattie(
     manifest: Mapping[str, object],
     states: Mapping[str, object],
     rig_files: Mapping[str, Path] | None = None,
+    extra_files: Mapping[str, Path] | None = None,
 ) -> Path:
     """Write a widget-loadable `.splattie` ZIP.
 
-    The splat is written under ``manifest.avatar.splat.file``. Skeleton and weights
-    are written under their manifest filenames; their sources come from ``rig_files``
-    (arcname -> path) when provided (the body path passes generated files), otherwise
-    they are resolved from the shared widget public dir (the head path, where the
-    FLAME rig is canonical and identical for every head).
+    The splat is written under ``manifest.avatar.splat.file``. Skeleton, weights,
+    and optional expression basis files are written under their manifest filenames;
+    their sources come from ``rig_files`` (arcname -> path) when provided, otherwise
+    they are resolved from the shared widget public dir (the canonical FLAME head path).
     """
     splat_arc = manifest["avatar"]["splat"]["file"]
     referenced: list[tuple[str, Path]] = [(splat_arc, splat_path)]
@@ -316,6 +316,12 @@ def bundle_splattie(
     weights = manifest["animation"].get("weights")
     if weights:
         referenced.append((weights["file"], _resolve(weights["file"])))
+    expression = manifest["animation"].get("expression")
+    if isinstance(expression, Mapping) and isinstance(expression.get("basis"), str):
+        basis_arc = expression["basis"]
+        referenced.append((basis_arc, _resolve(basis_arc)))
+    if extra_files is not None:
+        referenced.extend(extra_files.items())
 
     for arc_name, src in referenced:
         if not src.exists():

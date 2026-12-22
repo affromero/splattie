@@ -9,10 +9,12 @@ everywhere.
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 
 import pytest
 
+from splattie.methods.gnm_bound.method import DEFAULT_WORKSPACE_ENV
 from splattie.methods.lam.method import MODEL_ZOO, VENDOR_LAM
 from splattie.methods.lhm.runtime import VENDOR_LHM
 from splattie.methods.object.runtime import (
@@ -60,6 +62,7 @@ _PIPELINE_WEIGHTS: list[tuple[str, str, Path, str]] = [
     ("trellis-smal-quadruped", "triposplat-flow-model", TRIPOSPLAT_FLOW_MODEL, "file"),
     ("trellis-smal-quadruped", "smal-model", SMAL_PKL, "file"),
     ("trellis-smal-quadruped", "deeplabcut-python", DLC_PYTHON, "file"),
+    ("gnm-bound-3dgs", "local-mps-workspace", Path(os.environ.get(DEFAULT_WORKSPACE_ENV, "")), "gnm-workspace"),
 ]
 
 
@@ -87,6 +90,16 @@ def test_pipeline_weight_present(pipeline: str, name: str, path: Path, kind: str
         weights = list(path.glob("*/model.safetensors"))
         assert weights, f"{pipeline} {name}: no model.safetensors under {path}"
         assert all(w.stat().st_size > 0 for w in weights), f"{pipeline} {name}: empty checkpoint"
+        return
+    if kind == "gnm-workspace":
+        env_dir = os.environ.get(DEFAULT_WORKSPACE_ENV, "").strip()
+        if not env_dir:
+            pytest.skip(f"{DEFAULT_WORKSPACE_ENV} not configured on this runner")
+        workspace = Path(env_dir)
+        for filename in ("gnm_mesh_package.npz", "gnm_bound_model.npz"):
+            artifact = workspace / filename
+            assert artifact.is_file(), f"{pipeline} {name} missing: {artifact}"
+            assert artifact.stat().st_size > 0, f"{pipeline} {name} empty: {artifact}"
         return
 
     assert path.exists(), f"{pipeline} {name} missing: {path}"

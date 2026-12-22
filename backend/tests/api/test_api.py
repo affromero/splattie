@@ -37,8 +37,9 @@ async def test_models(client: AsyncClient) -> None:
     response = await client.get("/models")
     assert response.status_code == 200
     data = response.json()
-    assert data["default"] == "lam"
+    assert data["default"] == "gnm-bound-3dgs"
     by_id = {m["id"]: m for m in data["methods"]}
+    assert by_id["gnm-bound-3dgs"]["assetType"] == "head"
     assert by_id["lam"]["assetType"] == "head"
     assert by_id["lhm"]["assetType"] == "body"
 
@@ -97,16 +98,16 @@ async def test_generate_from_upload_propagates_load_failure(
 ) -> None:
     """No silent fallback at the API layer: a model-load failure surfaces as an error.
 
-    Forces the GPU/weights boundary to fail so it runs on any machine (GPU or not),
+    Forces the default head workspace boundary to fail so it runs on any machine,
     proving /generate-from-upload does not serve a demo bundle when the model can't load.
     """
-    import splattie.methods.lam.method as lam_method
+    import splattie.methods.gnm_bound.method as gnm_method
 
-    def _boom() -> object:
-        msg = "simulated model-load failure (no GPU / weights)"
+    def _boom(_workspace_dir: Path | None = None) -> tuple[Path, Path]:
+        msg = "simulated model-load failure (no calibrated workspace)"
         raise RuntimeError(msg)
 
-    monkeypatch.setattr(lam_method, "_load_model", _boom)
+    monkeypatch.setattr(gnm_method, "require_gnm_bound_workspace", _boom)
 
     img = Image.new("RGB", (200, 200), (128, 128, 128))
     buf = io.BytesIO()
