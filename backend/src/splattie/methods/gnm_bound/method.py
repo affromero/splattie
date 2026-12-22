@@ -8,7 +8,8 @@ from pathlib import Path
 
 import numpy as np
 import numpy.typing as npt
-from jaxtyping import Bool, UInt8
+from beartype import beartype
+from jaxtyping import Bool, UInt8, jaxtyped
 from PIL import Image
 
 from splattie.methods.gnm_bound.bundle import bundle_gnm_bound_head
@@ -79,6 +80,7 @@ class GNMBoundHeadMethod:
         """Validate that the calibrated GNM mesh package and trained checkpoint exist."""
         self._resolved_artifacts = require_gnm_bound_workspace(self._workspace_dir)
 
+    @jaxtyped(typechecker=beartype)
     def generate(
         self,
         image: UInt8[npt.NDArray[np.uint8], "h w 3"],

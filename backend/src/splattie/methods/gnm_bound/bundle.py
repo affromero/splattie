@@ -10,7 +10,9 @@ from pathlib import Path
 import numpy as np
 import numpy.typing as npt
 from beartype import beartype
-from jaxtyping import Float, jaxtyped
+from jaxtyping import Float, Int, jaxtyped
+from pydantic import ConfigDict
+from pydantic.dataclasses import dataclass
 
 from splattie.methods.bundle_common import (
     HeadAutoBlinkConfig,
@@ -202,25 +204,30 @@ def _build_states_for_labels(
     )
 
 
+@dataclass(config=ConfigDict(arbitrary_types_allowed=True, frozen=True), kw_only=True)
+class _DecodedHeadArrays:
+    """Decoded triangle-bound neutral Gaussians, expression deltas, and 5-bone LBS."""
+
+    xyz: Float[npt.NDArray[np.float32], "n 3"]
+    quats: Float[npt.NDArray[np.float32], "n 4"]
+    sh_dc: Float[npt.NDArray[np.float32], "n 3"]
+    log_scales: Float[npt.NDArray[np.float32], "n 3"]
+    opac_logit: Float[npt.NDArray[np.float32], "n"]
+    expr_deltas: Float[npt.NDArray[np.float32], "n e 3"]
+    lbs5: Float[npt.NDArray[np.float32], "n 5"]
+    joints: Float[npt.NDArray[np.float32], "4 3"]
+    rgb: Float[npt.NDArray[np.float32], "n 3"]
+    tri_regions: Int[npt.NDArray[np.int64], "n"]
+    local_offsets: Float[npt.NDArray[np.float32], "n 3"]
+    photo_labels: tuple[str, ...]
+
+
 def _decode_checkpoint_head_arrays(
     *,
     mesh_package_npz: Path,
     model_checkpoint_npz: Path,
     min_opacity: float,
-) -> tuple[
-    npt.NDArray[np.float32],
-    npt.NDArray[np.float32],
-    npt.NDArray[np.float32],
-    npt.NDArray[np.float32],
-    npt.NDArray[np.float32],
-    npt.NDArray[np.float32],
-    npt.NDArray[np.float32],
-    npt.NDArray[np.float32],
-    npt.NDArray[np.float32],
-    npt.NDArray[np.int64],
-    npt.NDArray[np.float32],
-    tuple[str, ...],
-]:
+) -> _DecodedHeadArrays:
     """Decode and prune triangle-bound neutral Gaussians, EXPH deltas, and 5-bone LBS."""
     with np.load(mesh_package_npz) as pkg_npz, np.load(model_checkpoint_npz) as ckpt_npz:
         v_neutral = pkg_npz["V_neutral"].astype(np.float32)
@@ -318,7 +325,20 @@ def _decode_checkpoint_head_arrays(
         gnm_lbs4=gnm_lbs4,
         jaw_open_delta=expr_h[:, jaw_idx, :],
     )
-    return xyz_h, quats_h, sh_dc, log_scales, opac_logit, expr_h, lbs_h, joints, rgb, reg, off_b, photo_labels
+    return _DecodedHeadArrays(
+        xyz=xyz_h,
+        quats=quats_h,
+        sh_dc=sh_dc,
+        log_scales=log_scales,
+        opac_logit=opac_logit,
+        expr_deltas=expr_h,
+        lbs5=lbs_h,
+        joints=joints,
+        rgb=rgb,
+        tri_regions=reg,
+        local_offsets=off_b,
+        photo_labels=photo_labels,
+    )
 
 
 def bundle_gnm_bound_head(
@@ -332,12 +352,26 @@ def bundle_gnm_bound_head(
     source_image_path: Path | None = None,
 ) -> GNMBoundBundleStats:
     """Export a trained GNM-triangle-bound checkpoint and calibrated mesh package into a `.splattie` ZIP."""
-    xyz_h, quats_h, sh_dc, log_scales, opac_logit, expr_h, lbs_h, joints, rgb, reg, off_b, photo_labels = (
-        _decode_checkpoint_head_arrays(
-            mesh_package_npz=mesh_package_npz,
-            model_checkpoint_npz=model_checkpoint_npz,
-            min_opacity=min_opacity,
-        )
+    decoded = _decode_checkpoint_head_arrays(
+        mesh_package_npz=mesh_package_npz,
+        model_checkpoint_npz=model_checkpoint_npz,
+        min_opacity=min_opacity,
+    )
+    xyz_h, quats_h, sh_dc, log_scales, opac_logit = (
+        decoded.xyz,
+        decoded.quats,
+        decoded.sh_dc,
+        decoded.log_scales,
+        decoded.opac_logit,
+    )
+    expr_h, lbs_h, joints, rgb, reg, off_b, photo_labels = (
+        decoded.expr_deltas,
+        decoded.lbs5,
+        decoded.joints,
+        decoded.rgb,
+        decoded.tri_regions,
+        decoded.local_offsets,
+        decoded.photo_labels,
     )
     face_mask = np.isin(
         reg,

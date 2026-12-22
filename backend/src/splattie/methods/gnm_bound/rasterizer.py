@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from beartype import beartype
+from jaxtyping import Float, Int, jaxtyped
 from pydantic import ConfigDict
 from pydantic.dataclasses import dataclass
 
@@ -40,7 +42,10 @@ class ProjectedSplats:
     color: object
 
 
-def quat_to_rotmat_torch(quats: torch.Tensor) -> torch.Tensor:
+@jaxtyped(typechecker=beartype)
+def quat_to_rotmat_torch(
+    quats: Float[torch.Tensor, "n 4"],
+) -> Float[torch.Tensor, "n 3 3"]:
     """Convert normalized ``(N, 4)`` wxyz quaternions to ``(N, 3, 3)`` rotation matrices."""
     import torch
     import torch.nn.functional as fn
@@ -63,13 +68,14 @@ def quat_to_rotmat_torch(quats: torch.Tensor) -> torch.Tensor:
     ).reshape(-1, 3, 3)
 
 
+@jaxtyped(typechecker=beartype)
 def _project_and_sort(
     *,
-    xyz: torch.Tensor,
-    scales: torch.Tensor,
-    quats: torch.Tensor,
-    opacities: torch.Tensor,
-    sh_dc: torch.Tensor,
+    xyz: Float[torch.Tensor, "n 3"],
+    scales: Float[torch.Tensor, "n 3"],
+    quats: Float[torch.Tensor, "n 4"],
+    opacities: Float[torch.Tensor, "..."],
+    sh_dc: Float[torch.Tensor, "n 3"],
     camera: RasterCamera,
     tile_size: int,
     min_opacity: float,
@@ -135,16 +141,17 @@ def _project_and_sort(
     )
 
 
+@jaxtyped(typechecker=beartype)
 def _bin_splats_to_tiles(
     *,
-    u: torch.Tensor,
-    v: torch.Tensor,
-    radius: torch.Tensor,
+    u: Float[torch.Tensor, "m"],
+    v: Float[torch.Tensor, "m"],
+    radius: Float[torch.Tensor, "m"],
     n_tx: int,
     n_ty: int,
     tile_size: int,
     max_per_tile: int,
-) -> tuple[torch.Tensor, torch.Tensor]:
+) -> tuple[Int[torch.Tensor, "a"], Int[torch.Tensor, "a k"]]:
     """Assign each visible Gaussian to its overlapping tiles in front-to-back order."""
     import torch
 
@@ -186,15 +193,16 @@ def _bin_splats_to_tiles(
     return active_tiles, tile_gids
 
 
+@jaxtyped(typechecker=beartype)
 def _composite_tiles(
     *,
     proj: ProjectedSplats,
-    active_tiles: torch.Tensor,
-    tile_gids: torch.Tensor,
+    active_tiles: Int[torch.Tensor, "a"],
+    tile_gids: Int[torch.Tensor, "a k"],
     camera: RasterCamera,
-    bg_color: torch.Tensor,
+    bg_color: Float[torch.Tensor, "3"],
     tile_size: int,
-) -> tuple[torch.Tensor, torch.Tensor]:
+) -> tuple[Float[torch.Tensor, "3 h w"], Float[torch.Tensor, "1 h w"]]:
     """Evaluate front-to-back alpha compositing across all active tiles."""
     import torch
 
@@ -245,7 +253,8 @@ def _composite_tiles(
             alpha = torch.where(power < 12.0, alpha, torch.zeros_like(alpha))
             t_incl = torch.cumprod((1.0 - alpha).clamp(min=1e-5), dim=-1)
             t_local = torch.cat(
-                [torch.ones((chunk, n_pix, 1), device=device, dtype=alpha.dtype), t_incl[:, :, :-1]], dim=-1
+                [torch.ones((chunk, n_pix, 1), device=device, dtype=alpha.dtype), t_incl[:, :, :-1]],
+                dim=-1,
             )
             rgb_acc = rgb_acc + torch.bmm(trans[:, :, None] * t_local * alpha, col_p[g_sub])
             trans = trans * t_incl[:, :, -1]
@@ -267,19 +276,20 @@ def _composite_tiles(
     return out_rgb.clamp(0.0, 1.0), out_alpha.clamp(0.0, 1.0)
 
 
+@jaxtyped(typechecker=beartype)
 def render_gaussians_torch(
     *,
-    xyz: torch.Tensor,
-    scales: torch.Tensor,
-    quats: torch.Tensor,
-    opacities: torch.Tensor,
-    sh_dc: torch.Tensor,
+    xyz: Float[torch.Tensor, "n 3"],
+    scales: Float[torch.Tensor, "n 3"],
+    quats: Float[torch.Tensor, "n 4"],
+    opacities: Float[torch.Tensor, "..."],
+    sh_dc: Float[torch.Tensor, "n 3"],
     camera: RasterCamera,
-    bg_color: torch.Tensor,
+    bg_color: Float[torch.Tensor, "3"],
     tile_size: int = 8,
     max_per_tile: int = 1024,
     min_opacity: float = 0.015,
-) -> tuple[torch.Tensor, torch.Tensor]:
+) -> tuple[Float[torch.Tensor, "3 h w"], Float[torch.Tensor, "1 h w"]]:
     """Differentiable front-to-back tile-binned 3DGS rasterizer for Apple Silicon MPS, CUDA, or CPU."""
     import torch
 
