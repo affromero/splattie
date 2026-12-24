@@ -9,6 +9,7 @@ import pytest
 from httpx import AsyncClient
 from PIL import Image
 
+from splattie.api.routes.generate import _url_to_local_path
 from tests.gpu import GPU_TEST_SKIP_REASON, gpu_tests_enabled
 
 # A committed demo portrait — LAM's FLAME tracking needs a real face.
@@ -31,6 +32,57 @@ async def test_health(client: AsyncClient) -> None:
     assert isinstance(data["gpu"], dict)
     assert "available" in data["gpu"]
     assert "modelLoaded" in data["gpu"]
+
+
+@pytest.fixture
+def storage(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """Run in a data folder with one generated file, one upload and one private file beside them."""
+    monkeypatch.chdir(tmp_path)
+    for name, content in {
+        "generations/m1/m1.splattie": "bundle",
+        "uploads/u1/original.png": "photo",
+        "stats.db": "private",
+    }.items():
+        path = tmp_path / "data" / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(content)
+    return tmp_path
+
+
+@pytest.mark.usefixtures("storage")
+async def test_storage_serves_generated_and_uploaded_files(client: AsyncClient) -> None:
+    assert (await client.get("/storage/m1/m1.splattie")).text == "bundle"
+    assert (await client.get("/storage/u1/original.png")).text == "photo"
+
+
+@pytest.mark.usefixtures("storage")
+@pytest.mark.parametrize(
+    "path",
+    [
+        "/storage/nope/nope.splattie",
+        "/storage/m1/nope.splattie",
+        "/storage/m1/%00",
+        "/storage/%2e%2e/stats.db",
+        "/storage/%2e%2e/generations",
+        "/storage/m1/%2e%2e",
+    ],
+)
+async def test_storage_answers_404_outside_its_own_files(client: AsyncClient, path: str) -> None:
+    response = await client.get(path)
+    assert response.status_code == 404
+    assert "private" not in response.text
+
+
+@pytest.mark.usefixtures("storage")
+@pytest.mark.parametrize("url", ["/storage/../stats.db", "/storage/m1/nope.png", "/data/stats.db", "data/stats.db"])
+def test_generation_only_reads_stored_images(url: str) -> None:
+    with pytest.raises(FileNotFoundError):
+        _url_to_local_path(url)
+
+
+@pytest.mark.usefixtures("storage")
+def test_generation_finds_an_uploaded_image() -> None:
+    assert _url_to_local_path("/storage/u1/original.png").read_text() == "photo"
 
 
 async def test_models(client: AsyncClient) -> None:

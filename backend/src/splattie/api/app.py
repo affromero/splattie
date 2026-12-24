@@ -2,9 +2,7 @@
 
 from __future__ import annotations
 
-from pathlib import Path
-
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 
@@ -14,6 +12,7 @@ from splattie.methods.lam.method import LAMMethod
 from splattie.methods.lhm.method import LHMMethod
 from splattie.methods.object.method import ObjectRigMethod
 from splattie.methods.quadruped_mammal.method import QuadrupedMammalMethod
+from splattie.storage.local import get_storage_path
 
 # Keep explicit references so method modules are imported and registry decorators run.
 # GNMBoundHeadMethod is the primary head method; LAMMethod remains available as an opt-in variant.
@@ -51,10 +50,9 @@ def create_app() -> FastAPI:
     @app.get("/storage/{model_id}/{filename}")
     async def serve_storage(model_id: str, filename: str) -> FileResponse:
         """Serve generated files (SPZ, FLAME params, masks)."""
-        for base in [Path("data/generations"), Path("data/uploads")]:
-            path = base / model_id / filename
-            if path.exists():
-                return FileResponse(path)
-        return FileResponse(status_code=404, path="")
+        path = get_storage_path(model_id, filename)
+        if path is None:
+            raise HTTPException(status_code=404)
+        return FileResponse(path)
 
     return app

@@ -21,7 +21,8 @@ export const metadata: Metadata = {
   title: 'Splattie - Editor & widget for rigged 3D Gaussian assets',
   description: 'Open-source, in-browser editor and web component for interactive rigged 3D Gaussian assets. Tune gaze, pose, and background, then embed with one line of HTML.',
   metadataBase: new URL(SITE_URL),
-  alternates: { canonical: '/' },
+  // './' is the page being served. '/' would make every page name the homepage.
+  alternates: { canonical: './' },
   icons: {
     icon: '/favicon.svg',
     apple: '/logo.svg',

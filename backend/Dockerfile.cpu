@@ -43,4 +43,5 @@ RUN uv sync --extra cpu --frozen --inexact
 RUN mkdir -p data/uploads data/generations
 
 EXPOSE 8000
-CMD ["uvicorn", "splattie.api.app:create_app", "--factory", "--host", "0.0.0.0", "--port", "8000"]
+# This host answers on a public name. Its API docs are HTML, so keep it out of search.
+CMD ["uvicorn", "splattie.api.app:create_app", "--factory", "--host", "0.0.0.0", "--port", "8000", "--header", "X-Robots-Tag:noindex"]
