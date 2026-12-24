@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import time
 from collections.abc import AsyncGenerator
+from pathlib import Path
 from typing import Annotated
 
 import numpy as np
@@ -14,6 +15,7 @@ from PIL import Image
 
 from splattie.methods.base import AssetGenerationMethod
 from splattie.methods.registry import registry
+from splattie.storage.local import get_storage_path
 from splattie.types import AssetType, ReconstructBackend
 
 router = APIRouter()
@@ -124,14 +126,13 @@ def _sse(event: str, data: object) -> str:
     return f"event: {event}\ndata: {json.dumps(data)}\n\n"
 
 
-def _url_to_local_path(url: str) -> str:
-    """Convert a /storage/{id}/file URL to a local filesystem path."""
-    from pathlib import Path
-
-    parts = url.strip("/").split("/")
-    if parts[0] == "storage":
-        for base in [Path("data/uploads"), Path("data/generations")]:
-            path = base / parts[1] / parts[2]
-            if path.exists():
-                return str(path)
-    return url
+def _url_to_local_path(url: str) -> Path:
+    """Convert a /storage/{id}/{file} URL to a local filesystem path."""
+    match url.strip("/").split("/"):
+        case ["storage", model_id, filename]:
+            path = get_storage_path(model_id, filename)
+        case _:
+            path = None
+    if path is None:
+        raise FileNotFoundError(url)
+    return path

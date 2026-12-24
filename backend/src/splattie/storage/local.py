@@ -20,11 +20,9 @@ def save_upload(data: bytes, suffix: str = ".png") -> tuple[str, Path]:
 
 
 def get_storage_path(model_id: str, filename: str) -> Path | None:
-    """Get the filesystem path for a stored file."""
-    path = GENERATION_DIR / model_id / filename
-    if path.exists():
-        return path
-    upload_path = UPLOAD_DIR / model_id / filename
-    if upload_path.exists():
-        return upload_path
+    """Find a stored file. Both names come from URLs, so a match outside the storage folders does not count."""
+    for base in (GENERATION_DIR, UPLOAD_DIR):
+        path = base / model_id / filename
+        if path.is_file() and path.resolve().is_relative_to(base.resolve()):
+            return path
     return None
