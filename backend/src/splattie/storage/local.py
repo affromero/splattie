@@ -23,6 +23,9 @@ def get_storage_path(model_id: str, filename: str) -> Path | None:
     """Find a stored file. Both names come from URLs, so a match outside the storage folders does not count."""
     for base in (GENERATION_DIR, UPLOAD_DIR):
         path = base / model_id / filename
-        if path.is_file() and path.resolve().is_relative_to(base.resolve()):
-            return path
+        try:
+            if path.is_file() and path.resolve().is_relative_to(base.resolve()):
+                return path
+        except OSError:  # The file system refuses the name, for example because it is too long.
+            continue
     return None
