@@ -94,6 +94,7 @@ cp .env.example .env.local
 # edit .env.local:
 #   NEXT_PUBLIC_SELF_HOST=true
 #   NEXT_PUBLIC_API_URL=http://localhost:8000
+#   NEXT_PUBLIC_SITE_URL=http://localhost:4001
 
 # install GPU deps (CUDA 12.x, ~20 min — downloads LAM head, LHM body,
 # TRELLIS + TripoSplat reconstruction, Puppeteer rigging, and the

@@ -15,8 +15,10 @@ COPY . .
 # NEXT_PUBLIC_* are baked into the client bundle at build time. Default to the
 # public API host so the analytics beacon never falls back to localhost.
 ARG NEXT_PUBLIC_API_URL=https://api.splattie.app
+ARG NEXT_PUBLIC_SITE_URL=https://splattie.app
 ARG NEXT_PUBLIC_SELF_HOST=false
 ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL
+ENV NEXT_PUBLIC_SITE_URL=$NEXT_PUBLIC_SITE_URL
 ENV NEXT_PUBLIC_SELF_HOST=$NEXT_PUBLIC_SELF_HOST
 RUN npm run build -w apps/web
 

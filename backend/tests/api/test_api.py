@@ -65,6 +65,8 @@ async def test_storage_serves_generated_and_uploaded_files(client: AsyncClient) 
         "/storage/%2e%2e/stats.db",
         "/storage/%2e%2e/generations",
         "/storage/m1/%2e%2e",
+        pytest.param(f"/storage/m1/{'a' * 256}", id="file name too long"),
+        pytest.param(f"/storage/{'a' * 256}/m1.splattie", id="model id too long"),
     ],
 )
 async def test_storage_answers_404_outside_its_own_files(client: AsyncClient, path: str) -> None:

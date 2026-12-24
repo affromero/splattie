@@ -6,6 +6,7 @@ services:
             dockerfile: apps/web/Dockerfile
             args:
                 NEXT_PUBLIC_API_URL: http://localhost:8000
+                NEXT_PUBLIC_SITE_URL: http://localhost:4001
                 NEXT_PUBLIC_SELF_HOST: 'true'
         ports:
             - 4001:4001
