@@ -6,8 +6,6 @@ import { SELF_HOST, SITE_URL } from '@/lib/site';
  * excluded — they are not publicly enumerable and shouldn't be crawled.
  */
 export default function sitemap(): MetadataRoute.Sitemap {
-  const lastModified = new Date();
-
   const routes: { path: string; priority: number; changeFrequency: 'weekly' | 'monthly' }[] = [
     { path: '/', priority: 1, changeFrequency: 'weekly' },
     { path: '/editor.html', priority: 0.5, changeFrequency: 'monthly' },
@@ -19,7 +17,6 @@ export default function sitemap(): MetadataRoute.Sitemap {
 
   return routes.map((route) => ({
     url: `${SITE_URL}${route.path}`,
-    lastModified,
     changeFrequency: route.changeFrequency,
     priority: route.priority,
   }));
