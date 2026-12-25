@@ -216,6 +216,14 @@
     // The widget only reads `src` in connectedCallback, so loading a new file
     // means recreating the element rather than mutating the attribute.
     document.getElementById('editor-home').onclick = function () {
+      // In a frame the referrer is always the page around it, and going back
+      // would leave that page for whatever the visitor opened before.
+      try {
+        if (window.parent && window.parent !== window) {
+          window.parent.location.href = '/';
+          return;
+        }
+      } catch (e) {}
       try {
         if (document.referrer) {
           var referrer = new URL(document.referrer);
@@ -223,12 +231,6 @@
             history.back();
             return;
           }
-        }
-      } catch (e) {}
-      try {
-        if (window.parent && window.parent !== window) {
-          window.parent.location.href = '/';
-          return;
         }
       } catch (e) {}
       location.href = '/';
@@ -1099,6 +1101,9 @@
           }
         } catch (e) { /* analytics must never break the editor */ }
       }
+      // The notice holds for the demos and for files from disk. Any other asset is on a server already.
+      var src = new URLSearchParams(location.search).get('src');
+      if (src && !src.startsWith('/demos/')) return;
       try {
         var tip = document.createElement('div');
         tip.textContent = 'Runs entirely in your browser \u2014 your file is never uploaded or stored.';
