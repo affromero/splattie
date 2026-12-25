@@ -16,11 +16,11 @@
 [![CodeQL](https://img.shields.io/github/actions/workflow/status/affromero/splattie/codeql.yml?branch=main&label=CodeQL)](https://github.com/affromero/splattie/actions/workflows/codeql.yml)
 [![gitleaks](https://img.shields.io/github/actions/workflow/status/affromero/splattie/gitleaks.yml?branch=main&label=gitleaks)](https://github.com/affromero/splattie/actions/workflows/gitleaks.yml)
 [![Dependabot](https://img.shields.io/badge/Dependabot-enabled-025E8C?logo=dependabot&logoColor=white)](.github/dependabot.yml)
-[![Next.js](https://img.shields.io/badge/Next.js-15-black?logo=next.js)](https://nextjs.org)
+[![Next.js](https://img.shields.io/badge/Next.js-16-black?logo=next.js)](https://nextjs.org)
 [![TypeScript](https://img.shields.io/badge/TypeScript-strict-blue?logo=typescript&logoColor=white)](https://typescriptlang.org)
 [![Spark](https://img.shields.io/badge/Spark_2.0-MIT-green)](https://github.com/sparkjsdev/spark)
 [![Three.js](https://img.shields.io/badge/Three.js-r170-black?logo=three.js)](https://threejs.org)
-[![Python](https://img.shields.io/badge/Python-3.11+-3776AB?logo=python&logoColor=white)](https://python.org)
+[![Python](https://img.shields.io/badge/Python-3.11-3776AB?logo=python&logoColor=white)](https://python.org)
 [![uv](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/uv/main/assets/badge/v0.json)](https://github.com/astral-sh/uv)
 
 </div>
@@ -115,8 +115,11 @@ Docker self-host path:
 ```bash
 git submodule update --init --recursive packages/splattie-widget backend/vendor/LAM backend/vendor/LHM backend/vendor/TRELLIS backend/vendor/TripoSplat backend/vendor/Puppeteer
 ADMIN_PASSWORD=change-me SESSION_SECRET=change-me ADMIN_API_TOKEN=change-me \
+NEXT_PUBLIC_SITE_URL=http://localhost:4001 \
   docker compose -f deploy/docker-compose.gpu.yml up -d --build
 ```
+
+Set `NEXT_PUBLIC_SITE_URL` to the address people use for your copy. It is built into the pages, so a change needs a new build.
 
 Now [http://localhost:4001/create](http://localhost:4001/create) accepts images and generates a 3D **head** (LAM), **body** (LHM), **object** (TRELLIS + Puppeteer), or **quadruped mammal** (TripoSplat/TRELLIS + SuperAnimal-anchored SMAL, with cursor-follow head tracking), then routes you to the state editor where you can tune the interactions and download the `.splattie`. No CLI required.
 
@@ -211,7 +214,7 @@ Each state defines all five interaction dimensions: **ghost** (floating motion),
 
 ```
 splattie/
-├── apps/web/                       # Next.js 15 landing + editor (port 4001)
+├── apps/web/                       # Next.js 16 landing + editor (port 4001)
 │   └── src/app/                    # /, /create, /view/[id]
 ├── packages/splattie-widget/       # <splattie-widget> web component (MIT)
 │   ├── src/                        # SplatWidget, StateMachine, dimensions (look-at, IK)
@@ -239,7 +242,7 @@ splattie/
 
 | Component | Technology |
 |-----------|-----------|
-| Frontend | Next.js 15, TypeScript strict, CSS Modules |
+| Frontend | Next.js 16, TypeScript strict, CSS Modules |
 | Rendering | Spark 2.0 (World Labs, MIT) + Three.js |
 | Animation (heads) | FLAME SplatSkinning (dual quaternion) + PCA blendshapes |
 | Animation (bodies) | SMPL-X linear blend skinning + head/torso look-at + two-bone arm IK |
