@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import fcntl
+import os
 import shutil
 import uuid
 from collections.abc import Iterator
@@ -64,10 +65,11 @@ def get_storage_path(model_id: str, filename: str) -> Path | None:
     """Find a finished bundle. Both names come from URLs, so a match outside the storage folder does not count."""
     if filename != f"{model_id}.splattie":
         return None
-    path = GENERATION_DIR / model_id / filename
+    served = os.path.realpath(GENERATION_DIR)
     try:
-        if path.is_file() and path.resolve().is_relative_to(GENERATION_DIR.resolve()):
-            return path
-    except OSError:  # The file system refuses the name, for example because it is too long.
+        path = os.path.realpath(f"{served}/{model_id}/{filename}")
+        if path.startswith(f"{served}/") and Path(path).is_file():
+            return Path(path)
+    except (OSError, ValueError):  # The file system refuses the name, for example because it is too long.
         return None
     return None

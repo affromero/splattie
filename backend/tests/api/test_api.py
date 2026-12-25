@@ -51,6 +51,7 @@ def storage(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
         "uploads/u1/u1.splattie": "private photo",
         "work/w1/w1.splattie": "private, still in progress",
         "stats.db": "private",
+        "...splattie": "private",
     }.items():
         path = tmp_path / "data" / name
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -77,8 +78,9 @@ async def test_storage_serves_a_finished_bundle(client: AsyncClient) -> None:
         "/storage/%2e%2e/stats.db",
         "/storage/%2e%2e/generations",
         "/storage/m1/%2e%2e",
-        pytest.param(f"/storage/m1/{'a' * 256}", id="file name too long"),
-        pytest.param(f"/storage/{'a' * 256}/m1.splattie", id="model id too long"),
+        "/storage/%2e%2e/%2e%2e.splattie",
+        "/storage/%00/%00.splattie",
+        pytest.param(f"/storage/{'a' * 256}/{'a' * 256}.splattie", id="name too long"),
     ],
 )
 async def test_storage_answers_404_for_everything_else(client: AsyncClient, path: str) -> None:
@@ -87,9 +89,11 @@ async def test_storage_answers_404_for_everything_else(client: AsyncClient, path
     assert "private" not in response.text
 
 
-async def test_storage_never_follows_a_link_out_of_its_folder(client: AsyncClient, storage: Path) -> None:
+@pytest.mark.parametrize("target", ["stats.db", "generations-old"])
+async def test_storage_never_follows_a_link_out_of_its_folder(client: AsyncClient, storage: Path, target: str) -> None:
+    (storage / "data" / target).write_text("private")
     (storage / "data/generations/m2").mkdir()
-    (storage / "data/generations/m2/m2.splattie").symlink_to(storage / "data/stats.db")
+    (storage / "data/generations/m2/m2.splattie").symlink_to(storage / "data" / target)
     assert (await client.get("/storage/m2/m2.splattie")).status_code == 404
 
 
