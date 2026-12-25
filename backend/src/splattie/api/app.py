@@ -38,7 +38,7 @@ def create_app() -> FastAPI:
     """Create and configure the FastAPI application."""
     app = FastAPI(
         title="Splattie API",
-        description="3DGS head generation from a single photo",
+        description="Generates rigged 3D Gaussian assets",
         version="0.1.0",
         lifespan=_lifespan,
     )

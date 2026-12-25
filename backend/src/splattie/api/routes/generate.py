@@ -1,4 +1,4 @@
-"""Head generation endpoint with SSE progress streaming."""
+"""Generation endpoints for uploaded pictures."""
 
 from __future__ import annotations
 

@@ -13,7 +13,7 @@ export const metadata: Metadata = {
   robots: { index: SELF_HOST, follow: SELF_HOST },
   openGraph: {
     title: 'Create your asset · Splattie',
-    description: 'Turn a portrait, full body, or object image into an interactive 3D asset.',
+    description: 'Turn a full body, object, or animal image into an interactive 3D asset.',
     url: '/create',
   },
 };
