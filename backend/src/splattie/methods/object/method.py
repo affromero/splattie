@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import uuid
 from pathlib import Path
 
 import numpy as np
@@ -17,11 +16,11 @@ from splattie.methods.object.bundle import build_object_splattie
 from splattie.methods.object.puppeteer import rig_object_mesh_with_puppeteer
 from splattie.methods.object.reconstruct import reconstruct_object_with_trellis
 from splattie.methods.registry import registry
+from splattie.storage.local import generation_folder
 from splattie.types import AssetType, GenerationResult, MethodCapabilities, MethodInfo
 
 logger = get_logger()
 
-STORAGE_DIR = Path("data/generations")
 METHOD_ID = "trellis-puppeteer"
 
 
@@ -60,10 +59,8 @@ class ObjectRigMethod:
         mask: Bool[npt.NDArray[np.bool_], "h w"],
     ) -> GenerationResult:
         self.load()
-        model_id = uuid.uuid4().hex[:12]
-        output_dir = (STORAGE_DIR / model_id).resolve()
-        output_dir.mkdir(parents=True, exist_ok=True)
-        return self._generate_object(image, mask, model_id, output_dir)
+        with generation_folder() as (model_id, output_dir):
+            return self._generate_object(image, mask, model_id, output_dir)
 
     @jaxtyped(typechecker=beartype)
     def _generate_object(

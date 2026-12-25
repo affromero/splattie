@@ -148,7 +148,8 @@ export default function CreatePage() {
             </label>
           </div>
           <p className={styles.privacy}>
-            Your images are deleted immediately after processing. Nothing is stored.
+            Your photo is deleted as soon as processing ends, whether it works or not. The 3D asset stays on this
+            server, and anyone with its link can open it.
           </p>
         </>
       )}

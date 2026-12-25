@@ -32,6 +32,10 @@ www.splattie.app {
 # publishes :8000 on this host. CORS is handled by FastAPI (allow_origins *).
 # DNS: api.splattie.app must resolve to this server.
 api.splattie.app {
+	# This host has no GPU, so it takes no photos.
+	@generation path /generate /generate/* /generate-from-upload /generate-from-upload/* /segment /segment/*
+	respond @generation 404
+
 	reverse_proxy localhost:8000
 
 	header {

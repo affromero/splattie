@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { notFound } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { SELF_HOST } from '@/lib/site';
 
@@ -9,7 +10,6 @@ export const metadata: Metadata = {
   description:
     'Upload an image and generate an interactive rigged 3D asset that reacts to your visitors. One line of HTML to embed.',
   alternates: { canonical: '/create' },
-  // The public build has no generation pipeline, so the form cannot work there.
   robots: { index: SELF_HOST, follow: SELF_HOST },
   openGraph: {
     title: 'Create your asset · Splattie',
@@ -19,5 +19,7 @@ export const metadata: Metadata = {
 };
 
 export default function CreateLayout({ children }: { children: ReactNode }) {
+  // The public build has no generation pipeline, so it must not ask for photos.
+  if (!SELF_HOST) notFound();
   return children;
 }

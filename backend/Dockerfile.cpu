@@ -1,8 +1,8 @@
 # ── Splattie serving backend (CPU-only) ──────────────────────────────────
 # Lightweight FastAPI image for the always-on "serving" backend: visitor
-# analytics (/track, /admin/stats), /health, and static storage. The GPU
-# routes (/generate, /segment) are intentionally unavailable here — head
-# generation runs on the separate GPU "processing" backend
+# analytics (/track, /admin/stats), /health, and static storage. It has no GPU
+# code, so /generate and /generate-from-upload always fail here. /segment works
+# and keeps nothing. Generation runs on the separate GPU "processing" backend
 # (backend/Dockerfile, see deploy/docker-compose.gpu.yml). Torch/CUDA are never
 # installed, so this image is small enough for a normal CPU VPS.
 # ──────────────────────────────────────────────────────────────────────────
@@ -22,7 +22,7 @@ ENV PATH="/root/.local/bin:$PATH"
 WORKDIR /app/backend
 
 # Dependency layer (cached): base deps + the `cpu` extra (plyfile, trimesh).
-# No torch/CUDA — the GPU routes import those lazily and 503 when absent.
+# No torch/CUDA. The GPU routes import those lazily and fail without them.
 COPY backend/pyproject.toml backend/.python-version ./
 COPY backend/uv.lock* ./
 RUN uv venv --python 3.11 .venv

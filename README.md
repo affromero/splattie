@@ -90,8 +90,8 @@ Open [http://localhost:4001](http://localhost:4001). All 48 demo assets (heads +
 The hosted [splattie.app](https://splattie.app) doesn't expose the upload flow - that needs a GPU. If you have one, set `NEXT_PUBLIC_SELF_HOST=true` and the **Create** route lights up:
 
 ```bash
-cp .env.example .env.local
-# edit .env.local:
+cp .env.example apps/web/.env.local
+# edit apps/web/.env.local:
 #   NEXT_PUBLIC_SELF_HOST=true
 #   NEXT_PUBLIC_API_URL=http://localhost:8000
 #   NEXT_PUBLIC_SITE_URL=http://localhost:4001
@@ -119,6 +119,8 @@ ADMIN_PASSWORD=change-me SESSION_SECRET=change-me ADMIN_API_TOKEN=change-me \
 ```
 
 Now [http://localhost:4001/create](http://localhost:4001/create) accepts images and generates a 3D **head** (LAM), **body** (LHM), **object** (TRELLIS + Puppeteer), or **quadruped mammal** (TripoSplat/TRELLIS + SuperAnimal-anchored SMAL, with cursor-follow head tracking), then routes you to the state editor where you can tune the interactions and download the `.splattie`. No CLI required.
+
+Your copy deletes each photo and all working files as soon as the generation ends, also when it fails. If the server is killed first, the next start or generation deletes them, unless another one is still running. The finished `.splattie` files stay in `data/generations` until you delete them, and everyone who knows a file's link can download it. The API has no login, and the compose files open port 8000 on every network interface, so run it on a private network.
 
 ### Generate `.splattie` files from the CLI (GPU)
 

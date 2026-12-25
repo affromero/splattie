@@ -1,5 +1,25 @@
 # Changelog
 
+## [Unreleased]
+
+### Fixed
+- A self-hosted copy deletes each photo as soon as its generation ends, as `/create` promised. Until now it kept every uploaded photo and the working files, and `/storage` gave the photo to everyone who knew the link of the asset.
+- A file that is no picture answers 400 instead of 500.
+- The self-host steps put `.env.local` into `apps/web`, where `npm run dev` reads it.
+
+### Changed
+- `/storage` serves finished `.splattie` files only.
+- `/segment` returns the mask and the preview inside its answer, as `data:` URLs, and writes nothing.
+- `/generate` takes the photo and its mask as form files (`image`, `mask`), with `assetType` and `backend` in the query like `/generate-from-upload`. It no longer reads `/storage` links.
+- `/create` answers 404 on a build without `NEXT_PUBLIC_SELF_HOST=true`, because that build cannot generate anything.
+
+### Upgrading
+- Photos and working files from older versions are no longer served, but they stay on your disk. To delete them and keep the finished assets (`.splattie`, and `.zip` from 0.1), run this in the `backend` folder, or in `/app/backend` of the backend container. If one of the two folders does not exist, `find` says so and still cleans the other.
+
+  ```bash
+  find -H data/uploads data/generations -type f ! -name '*.splattie' ! -name '*.zip' -delete
+  ```
+
 ## [0.3.3] - 2026-08-14
 
 ### Fixed
