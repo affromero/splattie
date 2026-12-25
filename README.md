@@ -119,9 +119,11 @@ NEXT_PUBLIC_SITE_URL=http://localhost:4001 NEXT_PUBLIC_API_URL=http://localhost:
   docker compose -f deploy/docker-compose.gpu.yml up -d --build
 ```
 
-If other computers use your copy, set both to addresses that their browsers can open, such as `http://192.168.1.20:4001` and `http://192.168.1.20:8000`. They are built into the pages, so a change needs a new build.
+If other computers use your copy, set both to addresses that their browsers can open, such as `http://192.168.1.20:4001` and `http://192.168.1.20:8000`. They are built into the pages, so a change needs a new build. Without Docker, also start `uvicorn` with `--host 0.0.0.0`. With Docker, the login at `/admin` works only over HTTPS or at `http://localhost:4001`.
 
-Now [http://localhost:4001/create](http://localhost:4001/create) accepts images and generates a 3D **body** (LHM), **object** (TRELLIS + Puppeteer), or **quadruped mammal** (TripoSplat/TRELLIS + SuperAnimal-anchored SMAL, with cursor-follow head tracking), then routes you to the state editor where you can tune the interactions and download the `.splattie`. The **Head** tab does not read the photo: it returns one finished GNM head from the folder in `SPLATTIE_GNM_BOUND_DIR` and fails without it. To make a **head** from a photo (LAM), use the CLI below.
+Now [http://localhost:4001/create](http://localhost:4001/create) accepts images and generates a 3D **body** (LHM), **object** (TRELLIS + Puppeteer), or **quadruped mammal** (TripoSplat/TRELLIS + SuperAnimal-anchored SMAL, with cursor-follow head tracking), then routes you to the state editor where you can tune the interactions and download the `.splattie`. Animals also need the SMAL weights. Put your login for smal.is.tue.mpg.de into `MPI_USERNAME` and `MPI_PASSWORD` and run `uv run --with requests backend/scripts/download_smal.py` in the root folder. For Docker, do this before the build.
+
+The **Head** tab does not read the photo. It returns one finished GNM head from `gnm_mesh_package.npz` and `gnm_bound_model.npz` in the folder that `SPLATTIE_GNM_BOUND_DIR` names, and fails without them. With Docker, add the variable to `environment` and the folder to `volumes` of `gpu-backend`. To make a **head** from a photo (LAM), use the CLI below.
 
 Your copy deletes each photo and all working files as soon as the generation ends, also when it fails. If the server is killed first, the next start or generation deletes them, unless another one is still running. The finished `.splattie` files stay in `data/generations` until you delete them, and everyone who knows a file's link can download it. The API has no login, and the compose files open port 8000 on every network interface, so run it on a private network.
 
@@ -220,7 +222,8 @@ splattie/
 │   ├── src/                        # SplatWidget, StateMachine, dimensions (look-at, IK)
 │   └── FORMAT.md                   # .splattie format spec
 ├── backend/                        # FastAPI GPU service (port 8000)
-│   ├── src/splattie/methods/lam/   # LAM head generation (FLAME)
+│   ├── src/splattie/methods/gnm_bound/ # Ready-made GNM head (API)
+│   ├── src/splattie/methods/lam/   # LAM head generation (FLAME, batch CLI)
 │   ├── src/splattie/methods/lhm/   # LHM body generation (SMPL-X)
 │   ├── src/splattie/methods/object/ # TRELLIS + Puppeteer object rig generation
 │   ├── src/splattie/methods/quadruped_mammal/ # TripoSplat/TRELLIS + SuperAnimal-anchored SMAL
@@ -249,7 +252,7 @@ splattie/
 | Animation (objects) | Arbitrary skeleton LBS + root/joint follow + drag-to-pose skeleton handles |
 | Animation (quadrupeds) | SMAL linear blend skinning + cursor-follow head/neck tracking (gaze) |
 | Backend | FastAPI, Python 3.11, uv |
-| Asset generation | LAM (heads, FLAME) + LHM (bodies, SMPL-X) + TRELLIS/Puppeteer (objects) + TripoSplat/SMAL (quadruped mammals); swappable via the `AssetGenerationMethod` protocol (`asset_type`: head/body/object/quadruped_mammal) |
+| Asset generation | LAM (heads from a photo, batch CLI) or GNM (ready-made head, API) + LHM (bodies, SMPL-X) + TRELLIS/Puppeteer (objects) + TripoSplat/SMAL (quadruped mammals); swappable via the `AssetGenerationMethod` protocol (`asset_type`: head/body/object/quadruped_mammal) |
 | Format | ZIP with `manifest.json`, version-locked to the widget |
 
 ## API

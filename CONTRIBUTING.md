@@ -4,7 +4,7 @@ Thanks for your interest! Splattie has three main pieces:
 
 - `apps/web/` - Next.js landing page + editor at [splattie.app](https://splattie.app)
 - `packages/splattie-widget/` - the `<splattie-widget>` web component (published as [@afromero/splattie-widget](https://www.npmjs.com/package/@afromero/splattie-widget))
-- `backend/` - FastAPI GPU service that wraps LAM for generating `.splattie` files from photos
+- `backend/` - FastAPI GPU service and batch command that make `.splattie` files with GNM, LAM, LHM, TRELLIS, TripoSplat and Puppeteer
 
 ## Quick start
 
@@ -16,7 +16,7 @@ npm install
 npm run dev
 ```
 
-Open [http://localhost:4001](http://localhost:4001) - you'll see the landing page with 24 demos working out of the box. No GPU needed.
+Open [http://localhost:4001](http://localhost:4001) - you'll see the landing page with 48 demos working out of the box. No GPU needed.
 
 ## Where to file issues
 
@@ -51,12 +51,13 @@ If the change touches the `.splattie` format, update [`FORMAT.md`](packages/spla
 
 ## Adding a new head generation method
 
-The current method is LAM. To add another (e.g. DreamGaussian, InstantSplat):
+The API makes heads with `GNMBoundHeadMethod`, the batch command with `LAMMethod`. To add another method (e.g. DreamGaussian, InstantSplat):
 
 1. Implement it under `backend/src/splattie/methods/<your-method>/`
-2. Register it via `@registry.register` (mirror `backend/src/splattie/methods/lam/method.py`)
-3. Make sure your generator emits a valid `manifest.json` (see `FORMAT.md`)
-4. Open a PR with a sample `.splattie` and a brief description
+2. Register it with `@registry.register_variant` (mirror `backend/src/splattie/methods/lam/method.py`) and add the class to `_REGISTERED_METHOD_CLASSES` in `backend/src/splattie/api/app.py`
+3. Choose where it runs. The batch command takes the method that `_method_for` in `backend/src/splattie/cli/batch.py` returns. The API takes the head method with `@registry.register`, so swap the two decorators to make yours the default
+4. Make sure your generator emits a valid `manifest.json` (see `FORMAT.md`)
+5. Open a PR with a sample `.splattie` and a brief description
 
 ## License
 

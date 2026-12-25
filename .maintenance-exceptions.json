@@ -23,7 +23,7 @@
       "file": "apps/web/package.json",
       "kind": "dependencies",
       "name": "@sparkjsdev/spark",
-      "reason": "Existing renderer dependency. Verify the shipped widget and renderer bundle rebuilds before removing the web declaration."
+      "reason": "Existing renderer dependency. Verify that the shipped widget rebuilds before removing the web declaration."
     },
     {
       "tool": "knip",

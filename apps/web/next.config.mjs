@@ -17,7 +17,8 @@ const siteUrl = process.env.NEXT_PUBLIC_SITE_URL;
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
-  // `next dev` sends its scripts only to pages at localhost and at these hosts.
+  // `next dev` accepts the hot reload connection only from pages at localhost and at
+  // these hosts. Without that connection no button works.
   allowedDevOrigins: siteUrl ? [new URL(siteUrl).hostname] : [],
   output: 'standalone',
   outputFileTracingRoot: path.join(__dirname, '../../'),
