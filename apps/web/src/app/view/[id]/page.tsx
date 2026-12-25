@@ -2,13 +2,14 @@
 
 import { useParams } from 'next/navigation';
 import { useEffect } from 'react';
-import { SplatViewer } from '@/components/viewer/SplatViewer';
+import { API_URL } from '@/lib/api-client';
 import { track } from '@/lib/track';
 import styles from './page.module.css';
 
 export default function ViewPage() {
   const params = useParams<{ id: string }>();
   const modelId = params.id;
+  const asset = `${API_URL}/storage/${modelId}/${modelId}.splattie`;
 
   useEffect(() => {
     if (modelId) track('avatar_view', `/view/${modelId}`, { id: modelId });
@@ -16,7 +17,11 @@ export default function ViewPage() {
 
   return (
     <main className={styles.page}>
-      <SplatViewer viewerUrl={`/demo/viewer.html?zip=${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'}/storage/${modelId}/${modelId}.splattie`} />
+      <iframe
+        src={`/editor.html?src=${encodeURIComponent(asset)}`}
+        className={styles.editor}
+        title="3D asset editor"
+      />
     </main>
   );
 }

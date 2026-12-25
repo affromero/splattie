@@ -19,7 +19,6 @@
 
 - `apps/web/` — Next.js frontend (npm workspace)
 - `backend/` — FastAPI GPU service (Python, NOT npm workspace)
-- `packages/lam-renderer/` — LAM_WebRender submodule (built with Vite)
 - `backend/vendor/LAM/` — LAM head-generation submodule
 - `backend/vendor/LHM/` — LHM body-generation submodule
 - `backend/vendor/TRELLIS/` — TRELLIS image-to-3D reconstruction submodule
@@ -50,12 +49,6 @@ uv run pytest
 uv run ruff check src/ tests/
 ```
 
-### Renderer
-
-```bash
-npm run build:renderer   # Build + patch + deploy to apps/web/public/demo/
-```
-
 ### GPU Setup (on gcloud-h100)
 
 ```bash
@@ -81,8 +74,7 @@ docker compose -f deploy/docker-compose.gpu.yml up -d --build  # self-host GPU s
 6. **Client-side animation** — ARKit blendshapes run in browser, no server roundtrip
 7. **Port 4001** — frontend dev and production
 8. **Port 8000** — backend API
-9. **Renderer patches** — setExpression + readPixels injected via `scripts/build-renderer.sh`
-10. **Python schemas** — first-party Python must not use `dict` typing; use Pydantic dataclasses/models for known payloads and precise non-dict types elsewhere. `Mapping`/`MutableMapping` are only acceptable for open-ended JSON or infrastructure plumbing. Stdlib `@dataclass` is forbidden.
+9. **Python schemas** — first-party Python must not use `dict` typing; use Pydantic dataclasses/models for known payloads and precise non-dict types elsewhere. `Mapping`/`MutableMapping` are only acceptable for open-ended JSON or infrastructure plumbing. Stdlib `@dataclass` is forbidden.
 
 ## Design System
 
