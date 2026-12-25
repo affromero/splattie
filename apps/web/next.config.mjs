@@ -13,8 +13,12 @@ const ADMIN_SECURITY_HEADERS = [
   { key: 'Cache-Control', value: 'no-store, max-age=0' },
 ];
 
+const siteUrl = process.env.NEXT_PUBLIC_SITE_URL;
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  // `next dev` sends its scripts only to pages at localhost and at these hosts.
+  allowedDevOrigins: siteUrl ? [new URL(siteUrl).hostname] : [],
   output: 'standalone',
   outputFileTracingRoot: path.join(__dirname, '../../'),
   async headers() {
