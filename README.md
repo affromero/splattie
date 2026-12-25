@@ -19,7 +19,7 @@
 [![Next.js](https://img.shields.io/badge/Next.js-16-black?logo=next.js)](https://nextjs.org)
 [![TypeScript](https://img.shields.io/badge/TypeScript-strict-blue?logo=typescript&logoColor=white)](https://typescriptlang.org)
 [![Spark](https://img.shields.io/badge/Spark_2.0-MIT-green)](https://github.com/sparkjsdev/spark)
-[![Three.js](https://img.shields.io/badge/Three.js-r170-black?logo=three.js)](https://threejs.org)
+[![Three.js](https://img.shields.io/badge/Three.js-r187-black?logo=three.js)](https://threejs.org)
 [![Python](https://img.shields.io/badge/Python-3.11-3776AB?logo=python&logoColor=white)](https://python.org)
 [![uv](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/uv/main/assets/badge/v0.json)](https://github.com/astral-sh/uv)
 
@@ -115,13 +115,13 @@ Docker self-host path:
 ```bash
 git submodule update --init --recursive packages/splattie-widget backend/vendor/LAM backend/vendor/LHM backend/vendor/TRELLIS backend/vendor/TripoSplat backend/vendor/Puppeteer
 ADMIN_PASSWORD=change-me SESSION_SECRET=change-me ADMIN_API_TOKEN=change-me \
-NEXT_PUBLIC_SITE_URL=http://localhost:4001 \
+NEXT_PUBLIC_SITE_URL=http://localhost:4001 NEXT_PUBLIC_API_URL=http://localhost:8000 \
   docker compose -f deploy/docker-compose.gpu.yml up -d --build
 ```
 
-Set `NEXT_PUBLIC_SITE_URL` to the address people use for your copy. It is built into the pages, so a change needs a new build.
+If other computers use your copy, set both to addresses that their browsers can open, such as `http://192.168.1.20:4001` and `http://192.168.1.20:8000`. They are built into the pages, so a change needs a new build.
 
-Now [http://localhost:4001/create](http://localhost:4001/create) accepts images and generates a 3D **head** (LAM), **body** (LHM), **object** (TRELLIS + Puppeteer), or **quadruped mammal** (TripoSplat/TRELLIS + SuperAnimal-anchored SMAL, with cursor-follow head tracking), then routes you to the state editor where you can tune the interactions and download the `.splattie`. No CLI required.
+Now [http://localhost:4001/create](http://localhost:4001/create) accepts images and generates a 3D **body** (LHM), **object** (TRELLIS + Puppeteer), or **quadruped mammal** (TripoSplat/TRELLIS + SuperAnimal-anchored SMAL, with cursor-follow head tracking), then routes you to the state editor where you can tune the interactions and download the `.splattie`. The **Head** tab does not read the photo: it returns one finished GNM head from the folder in `SPLATTIE_GNM_BOUND_DIR` and fails without it. To make a **head** from a photo (LAM), use the CLI below.
 
 Your copy deletes each photo and all working files as soon as the generation ends, also when it fails. If the server is killed first, the next start or generation deletes them, unless another one is still running. The finished `.splattie` files stay in `data/generations` until you delete them, and everyone who knows a file's link can download it. The API has no login, and the compose files open port 8000 on every network interface, so run it on a private network.
 
