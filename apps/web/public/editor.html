@@ -1083,18 +1083,22 @@
     // editor_open analytics + privacy notice. The editor is fully client-side:
     // the .splattie file is read and edited in the browser; nothing is uploaded.
     (function () {
-      try {
-        var loc = (navigator.languages && navigator.languages[0]) || navigator.language || '';
-        var m = loc.match(/-([A-Za-z]{2})(?:$|-)/);
-        var country = m ? m[1].toUpperCase() : '';
-        var bodyData = JSON.stringify({ type: 'editor_open', path: '/editor.html', country: country || null });
-        var url = 'https://api.splattie.app/track';
-        if (navigator.sendBeacon) {
-          navigator.sendBeacon(url, new Blob([bodyData], { type: 'text/plain' }));
-        } else {
-          fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: bodyData, keepalive: true }).catch(function () {});
-        }
-      } catch (e) { /* analytics must never break the editor */ }
+      // This page is static, so it cannot know the backend of a self-hosted
+      // copy. Only splattie.app counts its visitors here.
+      if (location.hostname === 'splattie.app') {
+        try {
+          var loc = (navigator.languages && navigator.languages[0]) || navigator.language || '';
+          var m = loc.match(/-([A-Za-z]{2})(?:$|-)/);
+          var country = m ? m[1].toUpperCase() : '';
+          var bodyData = JSON.stringify({ type: 'editor_open', path: '/editor.html', country: country || null });
+          var url = 'https://api.splattie.app/track';
+          if (navigator.sendBeacon) {
+            navigator.sendBeacon(url, new Blob([bodyData], { type: 'text/plain' }));
+          } else {
+            fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: bodyData, keepalive: true }).catch(function () {});
+          }
+        } catch (e) { /* analytics must never break the editor */ }
+      }
       try {
         var tip = document.createElement('div');
         tip.textContent = 'Runs entirely in your browser \u2014 your file is never uploaded or stored.';
