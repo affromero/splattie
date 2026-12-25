@@ -7,7 +7,7 @@
 | Layer | Technology |
 |-------|-----------|
 | Frontend | Next.js 16 App Router, TypeScript strict, CSS Modules |
-| 3D Rendering | LAM_WebRender (gaussian-splat-renderer-for-lam), WebGL |
+| 3D Rendering | Spark + Three.js in the splattie widget, WebGL |
 | Backend (GPU) | Python 3.11, FastAPI, uv + pyproject.toml |
 | Asset Generation | LAM (SIGGRAPH 2025) heads, LHM/SMPL-X bodies, TRELLIS + Puppeteer objects, and TRELLIS + SuperAnimal-anchored SMAL quadruped-mammals — swappable via AssetGenerationMethod protocol (`asset_type`: head/body/object/quadruped_mammal) |
 | Animation | ARKit blendshapes via FLAME mesh (client-side, 60fps) |

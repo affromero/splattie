@@ -20,27 +20,19 @@ function read(page: string) {
 }
 
 describe('static pages', () => {
-  it.each(staticPages.filter((page) => listed.has(page)))(
-    '%s is in the sitemap, says what it is and names its own address',
-    (page) => {
-      const { document, attribute } = read(page);
+  it.each(staticPages)('%s is in the sitemap, says what it is and names its own address', (page) => {
+    const address = listed.get(page);
+    const { document, attribute } = read(page);
 
-      expect(document.title).not.toBe('');
-      expect(document.documentElement.lang).not.toBe('');
-      expect(attribute('meta[name="description"]', 'content')).not.toBeNull();
-      expect(attribute('meta[name="robots"]', 'content')).toBeNull();
-      const canonical = attribute('link[rel="canonical"]', 'href');
-      expect(canonical).not.toBeNull();
-      expect(new URL(canonical!, listed.get(page)).href).toBe(listed.get(page));
-    },
-  );
-
-  it.each(staticPages.filter((page) => !listed.has(page)))(
-    '%s is not in the sitemap and asks to stay out of search results',
-    (page) => {
-      expect(read(page).attribute('meta[name="robots"]', 'content')).toContain('noindex');
-    },
-  );
+    expect(address).toBeDefined();
+    expect(document.title).not.toBe('');
+    expect(document.documentElement.lang).not.toBe('');
+    expect(attribute('meta[name="description"]', 'content')).not.toBeNull();
+    expect(attribute('meta[name="robots"]', 'content')).toBeNull();
+    const canonical = attribute('link[rel="canonical"]', 'href');
+    expect(canonical).not.toBeNull();
+    expect(new URL(canonical!, address).href).toBe(address);
+  });
 });
 
 it('keeps shared assets out of search results', async () => {

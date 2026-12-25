@@ -14,14 +14,6 @@
       "mode": "all",
       "file": "apps/web/package.json",
       "kind": "dependencies",
-      "name": "@mkkellogg/gaussian-splats-3d",
-      "reason": "Existing renderer dependency with a local ambient module declaration. Review the renderer build and bundled assets before removal."
-    },
-    {
-      "tool": "knip",
-      "mode": "all",
-      "file": "apps/web/package.json",
-      "kind": "dependencies",
       "name": "@playcanvas/splat-transform",
       "reason": "The Python compression adapter invokes this executable via npx."
     },
@@ -32,14 +24,6 @@
       "kind": "dependencies",
       "name": "@sparkjsdev/spark",
       "reason": "Existing renderer dependency. Verify the shipped widget and renderer bundle rebuilds before removing the web declaration."
-    },
-    {
-      "tool": "knip",
-      "mode": "all",
-      "file": "apps/web/package.json",
-      "kind": "dependencies",
-      "name": "gaussian-splat-renderer-for-lam",
-      "reason": "Existing renderer dependency. Verify the standalone renderer build and shipped demo before removing it."
     },
     {
       "tool": "knip",
