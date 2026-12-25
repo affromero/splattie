@@ -10,7 +10,6 @@ import contextlib
 import os
 import sys
 import threading
-import uuid
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -30,21 +29,20 @@ from splattie.methods.bundle_common import (
 )
 from splattie.methods.lam.assets import verify_lam_assets
 from splattie.methods.registry import registry
+from splattie.storage.local import generation_folder
 from splattie.types import AssetType, GenerationResult, MethodCapabilities, MethodInfo
 
 logger = get_logger()
 
-STORAGE_DIR = Path("data/generations")
 VENDOR_LAM = Path(__file__).resolve().parents[4] / "vendor" / "LAM"
 MODEL_ZOO = VENDOR_LAM / "model_zoo"
 
 _lam_model = None
 _lam_config = None
 _flame_tracker = None
-# LAM + its FLAME tracker read/write cwd-relative paths and share scratch dirs,
-# so inference is serialized and run from vendor/LAM.
+# LAM + its FLAME tracker read cwd-relative paths and the tracker is shared, so inference is
+# serialized and run from vendor/LAM.
 _inference_lock = threading.Lock()
-_TRACKING_DIR = (STORAGE_DIR / "_flame_tracking").resolve()
 
 
 @contextlib.contextmanager
@@ -55,6 +53,18 @@ def _chdir(path: Path) -> Iterator[None]:
         yield
     finally:
         os.chdir(prev)
+
+
+@contextlib.contextmanager
+def _threads_finished() -> Iterator[None]:
+    """Wait for the threads that the block starts. The FLAME tracker draws the face in one and never joins it."""
+    before = set(threading.enumerate())
+    try:
+        yield
+    finally:
+        for thread in set(threading.enumerate()) - before:
+            if not thread.daemon:
+                thread.join()
 
 
 def _load_flame_tracker():
@@ -72,7 +82,6 @@ def _load_flame_tracker():
     from tools.flame_tracking_single_image import FlameTrackingSingleImage
 
     tracking_models = VENDOR_LAM / "model_zoo" / "flame_tracking_models"
-    _TRACKING_DIR.mkdir(parents=True, exist_ok=True)
     # FlameTrackingSingleImage calls argparse.parse_args() internally; strip
     # sys.argv to just the program name so it doesn't choke on the host process's
     # args (pytest, uvicorn, …). Also chdir to vendor/LAM for its cwd-relative
@@ -82,7 +91,7 @@ def _load_flame_tracker():
     try:
         with _chdir(VENDOR_LAM):
             _flame_tracker = FlameTrackingSingleImage(
-                output_dir=str(_TRACKING_DIR),
+                output_dir="",  # Each generation sets its own folders.
                 alignment_model_path=str(tracking_models / "68_keypoints_model.pkl"),
                 vgghead_model_path=str(tracking_models / "vgghead" / "vgg_heads_l.trcd"),
                 human_matting_path=str(tracking_models / "matting" / "stylematte_synth.pt"),
@@ -199,10 +208,8 @@ class LAMMethod:
         mask: Bool[npt.NDArray[np.bool_], "h w"],
     ) -> GenerationResult:
         # No fallback: inference failure propagates as a 500 (no-fallback rule).
-        model_id = uuid.uuid4().hex[:12]
-        output_dir = STORAGE_DIR / model_id
-        output_dir.mkdir(parents=True, exist_ok=True)
-        return self._generate_with_lam(image, model_id, output_dir)
+        with generation_folder() as (model_id, output_dir), _threads_finished():
+            return self._generate_with_lam(image, model_id, output_dir)
 
     @jaxtyped(typechecker=beartype)
     def _generate_with_lam(
@@ -214,7 +221,6 @@ class LAMMethod:
         import torch
         from PIL import Image as PILImage
 
-        output_dir = output_dir.resolve()
         img_path = output_dir / "input.jpg"
         PILImage.fromarray(image).save(str(img_path))
 
@@ -229,9 +235,12 @@ class LAMMethod:
 
         ply_path = output_dir / f"{model_id}.ply"
 
-        # LAM and its FLAME tracker use cwd-relative paths and a shared scratch
-        # dir, so serialize and run them from vendor/LAM.
+        # LAM and its FLAME tracker use cwd-relative paths and share the tracker,
+        # so serialize and run them from vendor/LAM.
         with _inference_lock, _chdir(VENDOR_LAM):
+            tracker.output_preprocess, tracker.output_tracking, tracker.output_export = (
+                str(output_dir / name) for name in ("preprocess", "tracking", "export")
+            )
             # FLAME single-image fitting → cropped image + mask + shape params.
             if tracker.preprocess(str(img_path)) != 0:
                 msg = "FLAME tracking preprocess failed (no face detected?)"

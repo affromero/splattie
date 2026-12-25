@@ -55,12 +55,15 @@ describe('the create page', () => {
   it.each([
     { build: 'self-hosted', selfHost: 'true', offered: true },
     { build: 'public', selfHost: 'false', offered: false },
-  ])('is offered to search engines: $offered on the $build build', async ({ selfHost, offered }) => {
+  ])('is offered: $offered on the $build build', async ({ selfHost, offered }) => {
     vi.stubEnv('NEXT_PUBLIC_SELF_HOST', selfHost);
-    const { metadata } = await import('@/app/create/layout');
+    const { default: CreateLayout, metadata } = await import('@/app/create/layout');
     const { default: pages } = await import('@/app/sitemap');
 
     expect(pages().some(({ url }) => url.endsWith('/create'))).toBe(offered);
     expect(metadata.robots).toMatchObject({ index: offered, follow: offered });
+    const open = () => CreateLayout({ children: 'form' });
+    if (offered) expect(open()).toBe('form');
+    else expect(open).toThrow('404');
   });
 });

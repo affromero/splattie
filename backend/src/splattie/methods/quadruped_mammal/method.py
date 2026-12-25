@@ -10,7 +10,6 @@ animal faces) passed to the constructor by the API / CLI / create page; ``trelli
 
 from __future__ import annotations
 
-import uuid
 from pathlib import Path
 
 import numpy as np
@@ -23,11 +22,11 @@ from splattie.methods.quadruped_mammal import runtime
 from splattie.methods.quadruped_mammal.gaussians import GaussianSplat
 from splattie.methods.quadruped_mammal.reconstruct import reconstruct_gaussian_splat
 from splattie.methods.registry import registry
+from splattie.storage.local import generation_folder
 from splattie.types import AssetType, GenerationResult, MethodCapabilities, MethodInfo, ReconstructBackend
 
 logger = get_logger()
 
-STORAGE_DIR = Path("data/generations")
 METHOD_ID = "trellis-smal-quadruped"
 # Gate is detection-only: the fit raises NotAQuadrupedMammalError when SuperAnimal can't find
 # a quadruped (non-mammals). Calibration showed |betas| does NOT separate out-of-family
@@ -80,10 +79,8 @@ class QuadrupedMammalMethod:
         mask: Bool[npt.NDArray[np.bool_], "h w"],
     ) -> GenerationResult:
         self.load()
-        model_id = uuid.uuid4().hex[:12]
-        output_dir = (STORAGE_DIR / model_id).resolve()
-        output_dir.mkdir(parents=True, exist_ok=True)
-        return self._generate(image, mask, model_id, output_dir)
+        with generation_folder() as (model_id, output_dir):
+            return self._generate(image, mask, model_id, output_dir)
 
     @jaxtyped(typechecker=beartype)
     def _generate(

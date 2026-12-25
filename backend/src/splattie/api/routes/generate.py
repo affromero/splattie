@@ -5,17 +5,16 @@ from __future__ import annotations
 import json
 import time
 from collections.abc import AsyncGenerator
-from pathlib import Path
 from typing import Annotated
 
 import numpy as np
-from fastapi import APIRouter, Query, Request, UploadFile
+from fastapi import APIRouter, HTTPException, Query, UploadFile
 from fastapi.responses import JSONResponse, StreamingResponse
 from PIL import Image
 
+from splattie.api.picture import open_picture
 from splattie.methods.base import AssetGenerationMethod
 from splattie.methods.registry import registry
-from splattie.storage.local import get_storage_path
 from splattie.types import AssetType, ReconstructBackend
 
 router = APIRouter()
@@ -42,22 +41,20 @@ def _method_for(asset_type: AssetType, backend: ReconstructBackend | None) -> As
 
 
 @router.post("/generate")
-async def generate(request: Request) -> StreamingResponse:
-    """Generate a 3DGS asset from image/mask URLs. Returns an SSE stream.
+async def generate(
+    image: UploadFile,
+    mask: UploadFile,
+    asset_type: AssetTypeQuery = AssetType.head,
+    backend: BackendQuery = None,
+) -> StreamingResponse:
+    """Generate a 3DGS asset from a photo and its mask. Returns an SSE stream.
 
-    ``assetType`` in the body selects the category (head/body/object); the registry
-    resolves the method behind it.
+    The query parameters are those of ``/generate-from-upload``.
     """
-    body = await request.json()
-    image_url: str = body["image_url"]
-    mask_url: str = body["mask_url"]
-    asset_type = AssetType(body.get("assetType", AssetType.head.value))
-    backend = ReconstructBackend(body["backend"]) if body.get("backend") else None
-
-    return StreamingResponse(
-        _generation_stream(image_url, mask_url, asset_type, backend),
-        media_type="text/event-stream",
-    )
+    photo, cutout = open_picture(image), open_picture(mask, "L")
+    if cutout.size != photo.size:
+        raise HTTPException(status_code=400, detail="The mask must have the size of the photo.")
+    return StreamingResponse(_generation_stream(photo, cutout, asset_type, backend), media_type="text/event-stream")
 
 
 @router.post("/generate-from-upload")
@@ -72,10 +69,7 @@ async def generate_from_upload(
     resolves the method behind it. ``?backend=<triposplat|trellis>`` optionally selects the quadruped
     reconstruction backend (ignored by the other categories).
     """
-    import io
-
-    contents = await image.read()
-    img = np.array(Image.open(io.BytesIO(contents)).convert("RGB"))
+    img = np.array(open_picture(image))
     mask = np.ones(img.shape[:2], dtype=np.bool_)
 
     gen = _method_for(asset_type, backend)
@@ -91,8 +85,8 @@ async def generate_from_upload(
 
 
 async def _generation_stream(
-    image_url: str,
-    mask_url: str,
+    image: Image.Image,
+    mask: Image.Image,
     asset_type: AssetType,
     backend: ReconstructBackend | None,
 ) -> AsyncGenerator[str, None]:
@@ -101,18 +95,10 @@ async def _generation_stream(
     method = _method_for(asset_type, backend)
     method.load()
 
-    yield _sse("progress", {"stage": "loading_image", "pct": 20})
-
-    image_path = _url_to_local_path(image_url)
-    mask_path = _url_to_local_path(mask_url)
-
-    img = np.array(Image.open(image_path).convert("RGB"))
-    mask = np.array(Image.open(mask_path).convert("L")) > 127
-
     yield _sse("progress", {"stage": "generating", "pct": 50})
 
     start = time.monotonic()
-    result = method.generate(img, mask)
+    result = method.generate(np.array(image), np.array(mask) > 127)
     elapsed = time.monotonic() - start
 
     yield _sse("progress", {"stage": "done", "pct": 100})
@@ -124,15 +110,3 @@ async def _generation_stream(
 
 def _sse(event: str, data: object) -> str:
     return f"event: {event}\ndata: {json.dumps(data)}\n\n"
-
-
-def _url_to_local_path(url: str) -> Path:
-    """Convert a /storage/{id}/{file} URL to a local filesystem path."""
-    match url.strip("/").split("/"):
-        case ["storage", model_id, filename]:
-            path = get_storage_path(model_id, filename)
-        case _:
-            path = None
-    if path is None:
-        raise FileNotFoundError(url)
-    return path

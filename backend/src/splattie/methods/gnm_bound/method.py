@@ -3,17 +3,16 @@
 from __future__ import annotations
 
 import os
-import uuid
 from pathlib import Path
 
 import numpy as np
 import numpy.typing as npt
 from beartype import beartype
 from jaxtyping import Bool, UInt8, jaxtyped
-from PIL import Image
 
 from splattie.methods.gnm_bound.bundle import bundle_gnm_bound_head
 from splattie.methods.registry import registry
+from splattie.storage.local import generation_folder
 from splattie.types import AssetType, GenerationResult, MethodCapabilities, MethodInfo
 
 DEFAULT_WORKSPACE_ENV = "SPLATTIE_GNM_BOUND_DIR"
@@ -86,28 +85,25 @@ class GNMBoundHeadMethod:
         image: UInt8[npt.NDArray[np.uint8], "h w 3"],
         mask: Bool[npt.NDArray[np.bool_], "h w"],
     ) -> GenerationResult:
-        """Pack a calibrated GNM-triangle-bound head checkpoint into a `.splattie` bundle."""
-        mesh_pkg, model_ckpt = self._resolved_artifacts or require_gnm_bound_workspace(self._workspace_dir)
-        model_id = uuid.uuid4().hex[:12]
-        output_dir = Path("data/generations") / model_id
-        output_dir.mkdir(parents=True, exist_ok=True)
-        source_path = output_dir / "input.png"
-        Image.fromarray(image).save(source_path)
+        """Pack a calibrated GNM-triangle-bound head checkpoint into a `.splattie` bundle.
 
-        stats = bundle_gnm_bound_head(
-            mesh_package_npz=mesh_pkg,
-            model_checkpoint_npz=model_ckpt,
-            output_dir=output_dir,
-            model_id=model_id,
-            source_image_path=source_path,
-        )
-        return GenerationResult(
-            model_id=model_id,
-            splattie_url=f"/storage/{model_id}/{stats.bundle_path.name}",
-            splattie_size_bytes=stats.bundle_path.stat().st_size,
-            num_gaussians=stats.num_gaussians,
-            method_id=self._info.id,
-        )
+        The head comes from the checkpoint alone, so the photo is neither read nor written.
+        """
+        mesh_pkg, model_ckpt = self._resolved_artifacts or require_gnm_bound_workspace(self._workspace_dir)
+        with generation_folder() as (model_id, output_dir):
+            stats = bundle_gnm_bound_head(
+                mesh_package_npz=mesh_pkg,
+                model_checkpoint_npz=model_ckpt,
+                output_dir=output_dir,
+                model_id=model_id,
+            )
+            return GenerationResult(
+                model_id=model_id,
+                splattie_url=f"/storage/{model_id}/{stats.bundle_path.name}",
+                splattie_size_bytes=stats.bundle_path.stat().st_size,
+                num_gaussians=stats.num_gaussians,
+                method_id=self._info.id,
+            )
 
     def unload(self) -> None:
         """Release cached artifact references."""

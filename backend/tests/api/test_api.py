@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import base64
 import io
 from pathlib import Path
 
@@ -9,7 +10,6 @@ import pytest
 from httpx import AsyncClient
 from PIL import Image
 
-from splattie.api.routes.generate import _url_to_local_path
 from tests.gpu import GPU_TEST_SKIP_REASON, gpu_tests_enabled
 
 # A committed demo portrait — LAM's FLAME tracking needs a real face.
@@ -21,6 +21,12 @@ def _face_png_bytes() -> io.BytesIO:
     Image.open(_FACE_IMAGE).convert("RGB").save(buf, format="PNG")
     buf.seek(0)
     return buf
+
+
+def _picture_from(data_url: str) -> Image.Image:
+    prefix, encoded = data_url.split(",", 1)
+    assert prefix == "data:image/png;base64"
+    return Image.open(io.BytesIO(base64.b64decode(encoded)))
 
 
 async def test_health(client: AsyncClient) -> None:
@@ -36,12 +42,16 @@ async def test_health(client: AsyncClient) -> None:
 
 @pytest.fixture
 def storage(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    """Run in a data folder with one generated file, one upload and one private file beside them."""
+    """Run in a data folder with one finished bundle, photos beside it as older versions left them, and a private file."""
     monkeypatch.chdir(tmp_path)
     for name, content in {
         "generations/m1/m1.splattie": "bundle",
-        "uploads/u1/original.png": "photo",
+        "generations/m1/input.png": "private photo",
+        "uploads/u1/original.png": "private photo",
+        "uploads/u1/u1.splattie": "private photo",
+        "work/w1/w1.splattie": "private, still in progress",
         "stats.db": "private",
+        "...splattie": "private",
     }.items():
         path = tmp_path / "data" / name
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -50,41 +60,41 @@ def storage(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 
 
 @pytest.mark.usefixtures("storage")
-async def test_storage_serves_generated_and_uploaded_files(client: AsyncClient) -> None:
+async def test_storage_serves_a_finished_bundle(client: AsyncClient) -> None:
     assert (await client.get("/storage/m1/m1.splattie")).text == "bundle"
-    assert (await client.get("/storage/u1/original.png")).text == "photo"
 
 
 @pytest.mark.usefixtures("storage")
 @pytest.mark.parametrize(
     "path",
     [
+        "/storage/m1/input.png",
+        "/storage/u1/original.png",
+        "/storage/u1/u1.splattie",
+        "/storage/w1/w1.splattie",
         "/storage/nope/nope.splattie",
         "/storage/m1/nope.splattie",
         "/storage/m1/%00",
         "/storage/%2e%2e/stats.db",
         "/storage/%2e%2e/generations",
         "/storage/m1/%2e%2e",
-        pytest.param(f"/storage/m1/{'a' * 256}", id="file name too long"),
-        pytest.param(f"/storage/{'a' * 256}/m1.splattie", id="model id too long"),
+        "/storage/%2e%2e/%2e%2e.splattie",
+        "/storage/%00/%00.splattie",
+        pytest.param(f"/storage/{'a' * 256}/{'a' * 256}.splattie", id="name too long"),
     ],
 )
-async def test_storage_answers_404_outside_its_own_files(client: AsyncClient, path: str) -> None:
+async def test_storage_answers_404_for_everything_else(client: AsyncClient, path: str) -> None:
     response = await client.get(path)
     assert response.status_code == 404
     assert "private" not in response.text
 
 
-@pytest.mark.usefixtures("storage")
-@pytest.mark.parametrize("url", ["/storage/../stats.db", "/storage/m1/nope.png", "/data/stats.db", "data/stats.db"])
-def test_generation_only_reads_stored_images(url: str) -> None:
-    with pytest.raises(FileNotFoundError):
-        _url_to_local_path(url)
-
-
-@pytest.mark.usefixtures("storage")
-def test_generation_finds_an_uploaded_image() -> None:
-    assert _url_to_local_path("/storage/u1/original.png").read_text() == "photo"
+@pytest.mark.parametrize("target", ["stats.db", "generations-old"])
+async def test_storage_never_follows_a_link_out_of_its_folder(client: AsyncClient, storage: Path, target: str) -> None:
+    (storage / "data" / target).write_text("private")
+    (storage / "data/generations/m2").mkdir()
+    (storage / "data/generations/m2/m2.splattie").symlink_to(storage / "data" / target)
+    assert (await client.get("/storage/m2/m2.splattie")).status_code == 404
 
 
 async def test_models(client: AsyncClient) -> None:
@@ -128,18 +138,13 @@ async def test_segmentation_preserves_colors_and_returns_masked_pngs(
     data = response.json()
     assert data["bbox"] == [50, 50, 100, 100]
 
-    mask_response = await client.get(data["maskUrl"])
-    preview_response = await client.get(data["previewUrl"])
-    assert mask_response.status_code == 200
-    assert preview_response.status_code == 200
-
-    with Image.open(io.BytesIO(mask_response.content)) as mask:
+    with _picture_from(data["maskUrl"]) as mask:
         assert mask.format == "PNG"
         assert mask.size == (200, 200)
         assert mask.getpixel((100, 100)) == 255
         assert mask.getpixel((0, 0)) == 0
 
-    with Image.open(io.BytesIO(preview_response.content)) as preview:
+    with _picture_from(data["previewUrl"]) as preview:
         assert preview.format == "PNG"
         assert preview.size == (200, 200)
         assert preview.getpixel((100, 100)) == expected_rgb
@@ -192,13 +197,14 @@ async def test_generate(client: AsyncClient) -> None:
         "/segment",
         files={"image": ("face.png", _face_png_bytes(), "image/png")},
     )
-    seg_data = seg_response.json()
+    mask = io.BytesIO()
+    _picture_from(seg_response.json()["maskUrl"]).save(mask, format="PNG")
 
     gen_response = await client.post(
         "/generate",
-        json={
-            "image_url": seg_data["previewUrl"].replace("/preview.png", "/original.png"),
-            "mask_url": seg_data["maskUrl"],
+        files={
+            "image": ("face.png", _face_png_bytes(), "image/png"),
+            "mask": ("mask.png", mask.getvalue(), "image/png"),
         },
     )
     assert gen_response.status_code == 200

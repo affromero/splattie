@@ -19,6 +19,7 @@ from splattie.methods.object.puppeteer import PuppeteerRiggingOutput
 from splattie.methods.object.reconstruct import ObjectReconstruction
 from splattie.methods.quadruped_mammal.method import QuadrupedMammalMethod
 from splattie.methods.registry import registry
+from splattie.storage import local
 from splattie.types import AssetType, ReconstructBackend
 from tests.gpu import GPU_TEST_SKIP_REASON, gpu_tests_enabled
 
@@ -298,9 +299,9 @@ def test_object_generate_binds_against_puppeteer_input_mesh(
     monkeypatch.setattr(object_method, "rig_object_mesh_with_puppeteer", _fake_rig_object_mesh_with_puppeteer)
     monkeypatch.setattr(object_method, "bind_rigged_splat", _fake_bind_rigged_splat)
     monkeypatch.setattr(object_method, "build_object_splattie", _fake_build_object_splattie)
-    monkeypatch.setattr(object_method, "STORAGE_DIR", tmp_path)
+    monkeypatch.chdir(tmp_path)
     monkeypatch.setattr(ObjectRigMethod, "load", _fake_load)
-    monkeypatch.setattr(object_method.uuid, "uuid4", lambda: SimpleNamespace(hex=model_id))
+    monkeypatch.setattr(local.uuid, "uuid4", lambda: SimpleNamespace(hex=model_id))
 
     result = ObjectRigMethod().generate(
         np.zeros((4, 4, 3), dtype=np.uint8),
@@ -419,9 +420,9 @@ def test_quadruped_generate_produces_bundle(
     bind_module.bind_and_bundle = _fake_bind_and_bundle
     for module in (smal_module, keypoints_module, fit_module, bind_module):
         monkeypatch.setitem(sys.modules, module.__name__, module)
-    monkeypatch.setattr(quadruped_method, "STORAGE_DIR", tmp_path)
+    monkeypatch.chdir(tmp_path)
     monkeypatch.setattr(quadruped_method.runtime, "require_quadruped_runtime", Mock(return_value=None))
-    monkeypatch.setattr(quadruped_method.uuid, "uuid4", Mock(return_value=SimpleNamespace(hex=model_id)))
+    monkeypatch.setattr(local.uuid, "uuid4", Mock(return_value=SimpleNamespace(hex=model_id)))
 
     method = QuadrupedMammalMethod(backend=backend_choice) if backend_choice else QuadrupedMammalMethod()
     result = method.generate(
@@ -433,7 +434,7 @@ def test_quadruped_generate_produces_bundle(
     assert result.num_gaussians == 169120
     assert result.splattie_url == f"/storage/{model_id}/{model_id}.splattie"
     assert result.splattie_size_bytes == len(b"bundle")
-    assert (tmp_path / model_id / f"{model_id}.splattie").read_bytes() == b"bundle"
+    assert (tmp_path / "data/generations" / model_id / f"{model_id}.splattie").read_bytes() == b"bundle"
 
 
 def test_batch_method_for_wires_every_asset_type() -> None:

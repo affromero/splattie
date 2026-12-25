@@ -11,7 +11,6 @@ LHM bundle adapter (Phase 1.C).
 from __future__ import annotations
 
 import json
-import uuid
 from pathlib import Path
 
 import numpy as np
@@ -23,11 +22,11 @@ from klogr import get_logger
 from splattie.methods.lhm.bundle import build_body_splattie
 from splattie.methods.lhm.runtime import VENDOR_LHM, chdir, inference_lock, load_inferrer
 from splattie.methods.registry import registry
+from splattie.storage.local import generation_folder
 from splattie.types import AssetType, GenerationResult, MethodCapabilities, MethodInfo
 
 logger = get_logger()
 
-STORAGE_DIR = Path("data/generations")
 # 500M model: shape_param_dim=10 (configs/inference/human-lrm-500M.yaml).
 _SHAPE_PARAM_DIM = 10
 
@@ -68,10 +67,8 @@ class LHMMethod:
     ) -> GenerationResult:
         # No fallback: inference failure propagates as a 500. LHM re-derives its own
         # person mask (rembg) inside infer_mesh, so the upstream `mask` is unused here.
-        model_id = uuid.uuid4().hex[:12]
-        output_dir = (STORAGE_DIR / model_id).resolve()
-        output_dir.mkdir(parents=True, exist_ok=True)
-        return self._generate_with_lhm(image, model_id, output_dir)
+        with generation_folder() as (model_id, output_dir):
+            return self._generate_with_lhm(image, model_id, output_dir)
 
     @jaxtyped(typechecker=beartype)
     def _generate_with_lhm(

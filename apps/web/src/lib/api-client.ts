@@ -53,14 +53,17 @@ export async function generateFromUpload(
 }
 
 export async function generateHead(
-  imageUrl: string,
-  maskUrl: string,
+  image: File,
+  mask: Blob,
   onProgress: (progress: GenerationProgress) => void
 ): Promise<GenerationResult> {
+  const formData = new FormData();
+  formData.append('image', image);
+  formData.append('mask', mask, 'mask.png');
+
   const res = await fetch(`${API_URL}/generate`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ image_url: imageUrl, mask_url: maskUrl }),
+    body: formData,
   });
 
   if (!res.ok) {
