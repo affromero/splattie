@@ -18,7 +18,7 @@ from splattie.methods.quadruped_mammal.method import QuadrupedMammalMethod
 from splattie.storage.local import get_storage_path, remove_abandoned_work
 
 # Keep explicit references so method modules are imported and registry decorators run.
-# GNMBoundHeadMethod is the primary head method; LAMMethod remains available as an opt-in variant.
+# GNMBoundHeadMethod makes the heads of the API. The API only lists LAMMethod, which the CLI uses.
 _REGISTERED_METHOD_CLASSES = (
     GNMBoundHeadMethod,
     LAMMethod,
@@ -38,7 +38,7 @@ def create_app() -> FastAPI:
     """Create and configure the FastAPI application."""
     app = FastAPI(
         title="Splattie API",
-        description="3DGS head generation from a single photo",
+        description="Generates rigged 3D Gaussian assets",
         version="0.1.0",
         lifespan=_lifespan,
     )

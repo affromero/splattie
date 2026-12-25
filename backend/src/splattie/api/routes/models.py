@@ -27,6 +27,6 @@ _MODELS_RESPONSE = TypeAdapter(ModelsResponse)
 
 @router.get("/models")
 def list_models() -> JSONResponse:
-    """List available head generation methods."""
+    """List the available generation methods."""
     payload = ModelsResponse(methods=registry.list_available(), default=registry.default_method_id)
     return JSONResponse(_MODELS_RESPONSE.dump_python(payload, mode="json", by_alias=True))

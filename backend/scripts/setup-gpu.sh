@@ -2,7 +2,7 @@
 set -e
 
 echo "=== Splattie GPU Backend Setup ==="
-echo "Requires: CUDA 12.x, Python 3.11+"
+echo "Requires: CUDA 12.x, Python 3.11, glibc 2.35 or later (Ubuntu 22.04, Debian 12)"
 
 cd "$(dirname "$0")/.."
 read -r -a uv_sync_flags <<< "${SPLATTIE_UV_SYNC_FLAGS:-}"

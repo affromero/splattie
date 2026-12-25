@@ -22,7 +22,6 @@ default_language_version:
 exclude: |
     (?x)^(
       backend/vendor/.*|
-      packages/lam-renderer/.*|
       apps/web/public/splattie-widget\.cdn\.js|
       apps/web/public/demos/.*|
       .*/node_modules/.*|

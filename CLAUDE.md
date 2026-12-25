@@ -6,11 +6,11 @@
 
 | Layer | Technology |
 |-------|-----------|
-| Frontend | Next.js 15 App Router, TypeScript strict, CSS Modules |
-| 3D Rendering | LAM_WebRender (gaussian-splat-renderer-for-lam), WebGL |
+| Frontend | Next.js 16 App Router, TypeScript strict, CSS Modules |
+| 3D Rendering | Spark + Three.js in the splattie widget, WebGL |
 | Backend (GPU) | Python 3.11, FastAPI, uv + pyproject.toml |
-| Asset Generation | LAM (SIGGRAPH 2025) heads, LHM/SMPL-X bodies, TRELLIS + Puppeteer objects, and TRELLIS + SuperAnimal-anchored SMAL quadruped-mammals — swappable via AssetGenerationMethod protocol (`asset_type`: head/body/object/quadruped_mammal) |
-| Animation | ARKit blendshapes via FLAME mesh (client-side, 60fps) |
+| Asset Generation | One ready-made GNM head (API), LAM (SIGGRAPH 2025) heads from a photo (batch CLI), LHM/SMPL-X bodies, TRELLIS + Puppeteer objects, and TripoSplat or TRELLIS + SuperAnimal-anchored SMAL quadruped-mammals. Swappable via AssetGenerationMethod protocol (`asset_type`: head/body/object/quadruped_mammal) |
+| Animation | Expression basis and joint rotation in the splattie widget (client-side, 60fps) |
 | Face Detection | readPixels after WebGL render (pixel-perfect) |
 | Compression | @playcanvas/splat-transform (PLY → SPZ) |
 | Deploy | Docker (CUDA) + Caddy + GitHub Actions SSH |
@@ -19,7 +19,6 @@
 
 - `apps/web/` — Next.js frontend (npm workspace)
 - `backend/` — FastAPI GPU service (Python, NOT npm workspace)
-- `packages/lam-renderer/` — LAM_WebRender submodule (built with Vite)
 - `backend/vendor/LAM/` — LAM head-generation submodule
 - `backend/vendor/LHM/` — LHM body-generation submodule
 - `backend/vendor/TRELLIS/` — TRELLIS image-to-3D reconstruction submodule
@@ -50,12 +49,6 @@ uv run pytest
 uv run ruff check src/ tests/
 ```
 
-### Renderer
-
-```bash
-npm run build:renderer   # Build + patch + deploy to apps/web/public/demo/
-```
-
 ### GPU Setup (on gcloud-h100)
 
 ```bash
@@ -78,11 +71,10 @@ docker compose -f deploy/docker-compose.gpu.yml up -d --build  # self-host GPU s
 3. **Server Components by default** — `'use client'` only for interactive
 4. **Python: uv only** — pip is FORBIDDEN
 5. **Swappable methods** — all asset generation goes through the `AssetGenerationMethod` protocol with an `asset_type` discriminator (head/body/object/quadruped_mammal). The quadruped path is detection-gated: non-mammals (no SuperAnimal detection) raise `NotAQuadrupedMammalError` — no fallback rig
-6. **Client-side animation** — ARKit blendshapes run in browser, no server roundtrip
+6. **Client-side animation** — the widget animates in the browser, no server roundtrip
 7. **Port 4001** — frontend dev and production
 8. **Port 8000** — backend API
-9. **Renderer patches** — setExpression + readPixels injected via `scripts/build-renderer.sh`
-10. **Python schemas** — first-party Python must not use `dict` typing; use Pydantic dataclasses/models for known payloads and precise non-dict types elsewhere. `Mapping`/`MutableMapping` are only acceptable for open-ended JSON or infrastructure plumbing. Stdlib `@dataclass` is forbidden.
+9. **Python schemas** — first-party Python must not use `dict` typing; use Pydantic dataclasses/models for known payloads and precise non-dict types elsewhere. `Mapping`/`MutableMapping` are only acceptable for open-ended JSON or infrastructure plumbing. Stdlib `@dataclass` is forbidden.
 
 ## Design System
 

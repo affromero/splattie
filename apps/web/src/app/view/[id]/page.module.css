@@ -4,7 +4,9 @@
   min-height: calc(100vh - 3rem);
 }
 
-.viewerContainer {
-  flex: 1;
-  min-height: 0;
+.editor {
+  width: 100%;
+  height: calc(100vh - 3rem);
+  border: none;
+  display: block;
 }

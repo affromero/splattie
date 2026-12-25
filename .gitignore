@@ -58,7 +58,6 @@ backend/.venv/
 *.pth
 *.onnx
 *.bin
-!apps/web/public/demo/*.spz
 
 # IDE
 .idea/

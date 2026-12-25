@@ -1,10 +1,12 @@
 ---
 # Splattie self-host stack with the full GPU generation backend.
 #
-# Runs heads (LAM), bodies (LHM), objects (TRELLIS + Puppeteer rigging), and a
-# web UI with /create enabled. Requires an NVIDIA GPU plus the NVIDIA container
-# toolkit on the host. The public splattie.app deploy does not use this stack;
-# see deploy/docker-compose.prod.yml for the CPU serving stack.
+# Runs bodies (LHM), objects (TRELLIS + Puppeteer rigging), animals (TripoSplat +
+# SMAL), and a web UI with /create enabled. Animals work only if the SMAL weights
+# are in backend/vendor/SMAL before the build. Heads from a photo (LAM) need the
+# CLI. The README covers both. Requires an NVIDIA GPU plus the NVIDIA container
+# toolkit on the host. The public splattie.app deploy does not use this stack; see
+# deploy/docker-compose.prod.yml for the CPU serving stack.
 #
 # Build the GPU image once (slow, multi-GB) then bring up:
 #   infisical run --projectId daa85a1a-5d47-45f0-bf90-1401d8275c30 --env prod -- docker compose -f deploy/docker-compose.gpu.yml up -d --build

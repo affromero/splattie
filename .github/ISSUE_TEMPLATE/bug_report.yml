@@ -30,7 +30,7 @@ body:
       attributes:
           label: Area
           options:
-              - Head generation (LAM)
+              - Head generation (GNM, LAM)
               - Body generation (LHM)
               - Object generation (TRELLIS, TripoSplat, Puppeteer)
               - Animal generation (SMAL, SuperAnimal)

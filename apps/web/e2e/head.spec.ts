@@ -16,7 +16,7 @@ test('head .splattie renders and the editor shows blendshape controls', async ({
 
   const privacyNotice = page.getByText('Runs entirely in your browser');
   await expect(privacyNotice).toBeVisible();
-  await expect(privacyNotice).toBeHidden({ timeout: 7_000 });
+  await expect(privacyNotice).toBeHidden();
 
   await page.waitForFunction(
     () => {

@@ -29,6 +29,8 @@ export default defineConfig({
   },
   webServer: {
     command: `npx next dev -p ${port}`,
+    // The tests answer for this address, whatever the shell or .env.local says.
+    env: { NEXT_PUBLIC_API_URL: 'http://localhost:8000' },
     url: baseURL,
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,
