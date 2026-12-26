@@ -13,7 +13,6 @@ from pathlib import Path
 
 import numpy as np
 import numpy.typing as npt
-import torch
 from beartype import beartype
 from jaxtyping import Float, Int, jaxtyped
 from klogr import get_logger
@@ -247,6 +246,8 @@ def export_expression_basis(
         device: Device to run FLAME on (cuda or cpu).
 
     """
+    import torch
+
     shape = None
     if shape_param:
         shape = torch.load(shape_param, map_location="cpu", weights_only=True)

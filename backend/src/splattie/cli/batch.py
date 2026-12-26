@@ -82,7 +82,8 @@ def generate_splattie_batch(
                 generate_one(method, image_path, output_path)
                 logger.info(f"  OK -> {output_path} ({output_path.stat().st_size // 1024} KB)")
             except Exception as exc:
-                logger.error(f"  FAILED {image_path.stem}: {exc}")  # noqa: TRY400 - keep batch going
+                logger.error(f"  FAILED {image_path.stem}")  # noqa: TRY400 - keep batch going
+                print(exc)  # the logger would read brackets as markup, and "[/x]" would end the batch
     finally:
         method.unload()
 

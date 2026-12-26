@@ -454,7 +454,8 @@ def _regen(method: AssetGenerationMethod, images_dir: Path, output_dir: Path, as
             result = generate_one(method, img_path, dest)
             logger.info(f"  OK -> {dest} ({result.num_gaussians} gaussians, {dest.stat().st_size // 1024} KB)")
         except Exception as exc:
-            logger.error(f"  FAILED {name}: {exc}")  # noqa: TRY400 - per-item failure, no traceback wanted
+            logger.error(f"  FAILED {name}")  # noqa: TRY400 - per-item failure, no traceback wanted
+            print(exc)  # the logger would read brackets as markup, and "[/x]" would end the batch
     method.unload()
 
 

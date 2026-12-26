@@ -10,6 +10,7 @@
 - Photos from phones arrive upright, on `/create`, in `generate-splattie-batch` and in the demo commands. Phones store many photos sideways and note the rotation in the EXIF data, which was ignored.
 - 16-bit gray pictures keep their tones. Until now they turned almost white.
 - Without `STATS_SALT` the visitor hashes in the statistics use a random salt. Until now they had none, so anyone with the database could find the IP address behind a hash by trying all of them. A restart counts the visitors of that day again. Set `STATS_SALT` to avoid that.
+- The `splattie` commands start without PyTorch. Until now even `add-manifest`, which stamps older assets, needed the GPU packages.
 - The self-host steps put `.env.local` into `apps/web`, where `npm run dev` reads it.
 
 ### Changed

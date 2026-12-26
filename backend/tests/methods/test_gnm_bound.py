@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import json
 import struct
+import subprocess
+import sys
 import zipfile
 from pathlib import Path
 
@@ -303,6 +305,15 @@ def test_bundle_gnm_bound_head_writes_widget_loadable_archive(tmp_path: Path) ->
         states = json.loads(zf.read("states.json"))
         assert states["states"]["hover"]["expression"]["expr_5"] == 1.0
         assert states["defaults"]["gaze"]["maxEyeYaw"] == 0.22
+
+
+def test_the_packing_command_writes_a_bundle(tmp_path: Path) -> None:
+    """CI installs no torch, so this also shows that packing works without it."""
+    mesh_package, checkpoint = _write_synthetic_gnm_workspace(tmp_path)
+    script = "from splattie.cli.app import main; main()"
+    options = ["--mesh-package", mesh_package, "--checkpoint", checkpoint, "--output-dir", tmp_path / "out"]
+    subprocess.run([sys.executable, "-c", script, "bundle-gnm-head", *options], check=True)
+    assert (tmp_path / "out" / "gnm-head.splattie").exists()
 
 
 def test_build_gnm_bone_tree_preserves_joint_hierarchy() -> None:
