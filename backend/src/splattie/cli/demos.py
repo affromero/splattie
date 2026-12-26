@@ -35,6 +35,7 @@ from splattie.methods.lam.method import LAMMethod
 from splattie.methods.lhm.method import LHMMethod
 from splattie.methods.object.method import ObjectRigMethod
 from splattie.methods.quadruped_mammal.method import QuadrupedMammalMethod
+from splattie.picture import read_picture
 from splattie.types import AssetType
 
 logger = get_logger()
@@ -492,7 +493,7 @@ _THUMB_SIZE = (600, 800)  # 3:4 portrait, matching the carousel card aspect
 
 def _make_thumbnail(src_png: Path, out_jpg: Path, size: tuple[int, int] = _THUMB_SIZE) -> None:
     """Pad the source to the card's 3:4 aspect (seamless bg) and downscale to a JPEG."""
-    im = Image.open(src_png).convert("RGB")
+    im = read_picture(src_png)
     w, h = im.size
     target = size[0] / size[1]
     ratio = w / h

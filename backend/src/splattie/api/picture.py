@@ -5,10 +5,12 @@ from __future__ import annotations
 from fastapi import HTTPException, UploadFile
 from PIL import Image
 
+from splattie.picture import read_picture
+
 
 def open_picture(upload: UploadFile, mode: str = "RGB") -> Image.Image:
     """Decode an uploaded picture. A file that Pillow cannot read is the client's mistake, so it answers 400."""
     try:
-        return Image.open(upload.file).convert(mode)
+        return read_picture(upload.file, mode)
     except (OSError, RuntimeError, SyntaxError, ValueError, Image.DecompressionBombError) as exc:
         raise HTTPException(status_code=400, detail="Splattie cannot read this file as a picture.") from exc

@@ -7,13 +7,13 @@ from pathlib import Path
 
 import numpy as np
 from klogr import get_logger
-from PIL import Image
 
 from splattie.methods.base import AssetGenerationMethod
 from splattie.methods.lam.method import LAMMethod
 from splattie.methods.lhm.method import LHMMethod
 from splattie.methods.object.method import ObjectRigMethod
 from splattie.methods.quadruped_mammal.method import QuadrupedMammalMethod
+from splattie.picture import read_picture
 from splattie.storage.local import get_storage_path
 from splattie.types import AssetType, GenerationResult, ReconstructBackend
 
@@ -37,7 +37,7 @@ def _method_for(asset_type: AssetType, backend: ReconstructBackend | None = None
 
 def generate_one(method: AssetGenerationMethod, image_path: Path, output_path: Path) -> GenerationResult:
     """Turn one source image into a bundle at ``output_path``."""
-    image = np.array(Image.open(image_path).convert("RGB"))
+    image = np.array(read_picture(image_path))
     mask = np.ones(image.shape[:2], dtype=np.bool_)
     result = method.generate(image, mask)
     produced = get_storage_path(result.model_id, f"{result.model_id}.splattie")

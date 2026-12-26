@@ -7,6 +7,8 @@
 - A file that is no picture answers 400 instead of 500.
 - The backend answers other requests while it generates. Until now health checks, downloads and page counts waited until the asset was finished.
 - When a generation fails, `/create` says why. A photo without a face or without a four-legged mammal answers 422 with that reason. Everything else answers 500 and points to the log of the server. Until now the page only said "Failed to fetch". `/generate` ends its stream with the event `error`.
+- Photos from phones arrive upright, on `/create`, in `generate-splattie-batch` and in the demo commands. Phones store many photos sideways and note the rotation in the EXIF data, which was ignored.
+- 16-bit gray pictures keep their tones. Until now they turned almost white.
 - The self-host steps put `.env.local` into `apps/web`, where `npm run dev` reads it.
 
 ### Changed

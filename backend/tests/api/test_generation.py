@@ -11,46 +11,28 @@ import time
 from collections.abc import Callable
 from pathlib import Path
 
-import numpy as np
 import pytest
 from httpx import AsyncClient
-from PIL import Image
+from PIL import ExifTags, Image
 
 from splattie.api.routes import stats as stats_routes
 from splattie.methods.base import UnsuitablePhotoError
 from splattie.methods.registry import registry
-from splattie.storage.local import generation_folder
-from splattie.types import AssetType, GenerationResult
+from splattie.types import AssetType
+from tests.stand_in import StandInMethod
 
 pytestmark = pytest.mark.usefixtures("data")
 
 
-class _Method:
-    """Stands in for a GPU method. ``work`` runs where the model would."""
-
-    def __init__(self, work: Callable[[], None]) -> None:
-        self._work = work
-
-    def load(self) -> None:
-        """Nothing to load."""
-
-    def generate(self, _image: np.ndarray, _mask: np.ndarray) -> GenerationResult:
-        with generation_folder() as (model_id, folder):
-            self._work()
-            (folder / f"{model_id}.splattie").write_text("new bundle")
-        url = f"/storage/{model_id}/{model_id}.splattie"
-        return GenerationResult(
-            model_id=model_id, splattie_url=url, splattie_size_bytes=10, num_gaussians=1, method_id="test"
-        )
-
-
 def _use(monkeypatch: pytest.MonkeyPatch, work: Callable[[], None]) -> None:
-    monkeypatch.setattr(registry, "for_asset_type", lambda _asset_type: _Method(work))
+    monkeypatch.setattr(registry, "for_asset_type", lambda _asset_type: StandInMethod(work))
 
 
-def _photo() -> dict[str, tuple[str, bytes, str]]:
+def _photo(width: int = 8, height: int = 8, orientation: int = 1) -> dict[str, tuple[str, bytes, str]]:
     buffer = io.BytesIO()
-    Image.new("RGB", (8, 8), (200, 30, 30)).save(buffer, format="PNG")
+    exif = Image.Exif()
+    exif[ExifTags.Base.Orientation] = orientation
+    Image.new("RGB", (width, height), (200, 30, 30)).save(buffer, format="PNG", exif=exif)
     return {"image": ("photo.png", buffer.getvalue(), "image/png")}
 
 
@@ -144,3 +126,17 @@ async def test_a_failed_generation_tells_the_web_page_why(
     event, data = last.split("\n")
     assert event == "event: error"
     assert json.loads(data.removeprefix("data: ")) == {"detail": reason}
+
+
+async def test_a_mask_fits_the_photo_as_the_browser_shows_it(
+    client: AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The phone stored this portrait sideways. The browser turns it, so its mask is upright."""
+    method = StandInMethod()
+    monkeypatch.setattr(registry, "for_asset_type", lambda _asset_type: method)
+    photo, mask = _photo(width=8, height=4, orientation=6), _photo(width=4, height=8)
+    answer = await client.post("/generate", files={**photo, "mask": mask["image"]})
+    assert answer.status_code == 200
+    ((seen_photo, seen_mask),) = method.seen
+    assert seen_photo.shape == (8, 4, 3)
+    assert seen_mask.shape == (8, 4)
