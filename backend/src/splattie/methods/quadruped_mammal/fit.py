@@ -116,7 +116,7 @@ def _initial_alignment(
         scale0, rot0, _, residual = _umeyama(src, dst)
         candidates.append((residual, swap, joints, scale0, rot0))
     if not candidates:
-        msg = f"only {len(lookup)} reliable keypoints triangulated — not a recognizable quadruped mammal"
+        msg = f"Splattie found no four-legged mammal in this photo, only {len(lookup)} reliable keypoints."
         raise NotAQuadrupedMammalError(msg)
     return min(candidates, key=lambda item: item[0])
 

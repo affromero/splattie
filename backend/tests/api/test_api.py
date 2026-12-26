@@ -172,8 +172,9 @@ async def test_generate_from_upload_propagates_load_failure(
     img.save(buf, format="PNG")
     buf.seek(0)
 
-    with pytest.raises(Exception):  # noqa: B017, PT011 - any failure is fine; the point is NO silent fallback
-        await client.post("/generate-from-upload", files={"image": ("test.png", buf, "image/png")})
+    response = await client.post("/generate-from-upload", files={"image": ("test.png", buf, "image/png")})
+    assert response.status_code == 500
+    assert "splattieUrl" not in response.json()
 
 
 @pytest.mark.skipif(not gpu_tests_enabled(), reason=GPU_TEST_SKIP_REASON)

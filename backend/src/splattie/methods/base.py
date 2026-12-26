@@ -11,6 +11,10 @@ from jaxtyping import Bool, UInt8
 from splattie.types import GenerationResult, MethodCapabilities, MethodInfo
 
 
+class UnsuitablePhotoError(RuntimeError):
+    """The photo does not show what the method needs. The person who sent it reads this message."""
+
+
 @runtime_checkable
 class AssetGenerationMethod(Protocol):
     """Contract for any 3DGS asset generation backend (head, body, object).

@@ -19,6 +19,7 @@ from beartype import beartype
 from jaxtyping import Bool, UInt8, jaxtyped
 from klogr import get_logger
 
+from splattie.methods.base import UnsuitablePhotoError
 from splattie.methods.bundle_common import (
     DEFAULT_STATES_HEAD,
     HEAD_RIG,
@@ -245,8 +246,8 @@ class LAMMethod:
             )
             # FLAME single-image fitting → cropped image + mask + shape params.
             if tracker.preprocess(str(img_path)) != 0:
-                msg = "FLAME tracking preprocess failed (no face detected?)"
-                raise RuntimeError(msg)
+                msg = "Splattie found no face in this photo."
+                raise UnsuitablePhotoError(msg)
             if tracker.optimize() != 0:
                 msg = "FLAME tracking optimize failed"
                 raise RuntimeError(msg)

@@ -14,13 +14,15 @@ import numpy as np
 from fastapi import APIRouter, HTTPException, Query, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse, StreamingResponse
+from klogr import get_logger
 from PIL import Image
 
 from splattie.api.picture import open_picture
-from splattie.methods.base import AssetGenerationMethod
+from splattie.methods.base import AssetGenerationMethod, UnsuitablePhotoError
 from splattie.methods.registry import registry
 from splattie.types import AssetType, ReconstructBackend
 
+logger = get_logger()
 router = APIRouter()
 T = TypeVar("T")
 
@@ -49,8 +51,18 @@ def _method_for(asset_type: AssetType, backend: ReconstructBackend | None) -> As
 
 
 async def _in_generation_thread(work: Callable[[], T]) -> T:
-    """Wait for ``work`` and let the server answer other requests meanwhile."""
-    return await asyncio.get_running_loop().run_in_executor(_generation_thread, work)
+    """Wait for ``work`` and let the server answer other requests meanwhile.
+
+    A failure becomes an answer that web pages can read. Only a problem with the photo is spelled out.
+    """
+    try:
+        return await asyncio.get_running_loop().run_in_executor(_generation_thread, work)
+    except UnsuitablePhotoError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except Exception as exc:
+        logger.exception("The generation failed.")
+        detail = "The server could not make this asset. Its log shows why."
+        raise HTTPException(status_code=500, detail=detail) from exc
 
 
 def _generate(method: AssetGenerationMethod, photo: Image.Image, cutout: Image.Image | None) -> Mapping[str, object]:
@@ -71,7 +83,8 @@ async def generate(
 ) -> StreamingResponse:
     """Generate a 3DGS asset from a photo and its mask. Returns an SSE stream.
 
-    The query parameters are those of ``/generate-from-upload``.
+    The stream ends with the event ``complete`` or ``error``. The query parameters are those of
+    ``/generate-from-upload``.
     """
     photo = await run_in_threadpool(open_picture, image)
     cutout = await run_in_threadpool(open_picture, mask, "L")
@@ -105,14 +118,14 @@ async def _generation_stream(
     backend: ReconstructBackend | None,
 ) -> AsyncGenerator[str, None]:
     yield _sse("progress", {"stage": "loading_model", "pct": 10})
-
     method = _method_for(asset_type, backend)
-    await _in_generation_thread(method.load)
-
-    yield _sse("progress", {"stage": "generating", "pct": 50})
-
-    asset = await _in_generation_thread(partial(_generate, method, photo, cutout))
-
+    try:
+        await _in_generation_thread(method.load)
+        yield _sse("progress", {"stage": "generating", "pct": 50})
+        asset = await _in_generation_thread(partial(_generate, method, photo, cutout))
+    except HTTPException as exc:
+        yield _sse("error", {"detail": exc.detail})
+        return
     yield _sse("progress", {"stage": "done", "pct": 100})
     yield _sse("complete", asset)
 

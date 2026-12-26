@@ -27,6 +27,7 @@ import splattie.methods.lhm.method as body_method
 import splattie.methods.object.method as object_method
 import splattie.methods.quadruped_mammal.method as quadruped_method
 from splattie.api.app import create_app
+from splattie.methods.base import UnsuitablePhotoError
 from splattie.methods.gnm_bound.method import DEFAULT_WORKSPACE_ENV
 from splattie.storage import local
 from splattie.types import GenerationResult
@@ -190,7 +191,12 @@ async def test_only_the_bundle_is_left_after_a_head(data: Path, monkeypatch: pyt
         assert (await client.get(response.json()["splattieUrl"])).status_code == 200
 
 
-def test_nothing_is_left_when_face_tracking_fails(data: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.mark.parametrize(
+    ("failing_step", "error"), [("preprocess", UnsuitablePhotoError("no face")), ("optimize", RuntimeError("optimize"))]
+)
+def test_nothing_is_left_when_face_tracking_fails(
+    data: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, failing_step: str, error: Exception
+) -> None:
     """LAM runs from the command line. Its shared tracker writes crops, masks and landmarks of the face."""
     crops: list[Path] = []
 
@@ -202,7 +208,7 @@ def test_nothing_is_left_when_face_tracking_fails(data: Path, tmp_path: Path, mo
                 crops.append(Path(folder) / "input" / "00000.png")
                 crops[-1].parent.mkdir(parents=True)
                 crops[-1].write_bytes(Path(photo).read_bytes())
-            return 0
+            return int(failing_step == "preprocess")
 
         def optimize(self) -> int:
             return 1
@@ -218,7 +224,7 @@ def test_nothing_is_left_when_face_tracking_fails(data: Path, tmp_path: Path, mo
     monkeypatch.setattr(lam_method, "_load_model", lambda: (None, config))
     monkeypatch.setattr(lam_method, "_load_flame_tracker", Tracker)
 
-    with pytest.raises(RuntimeError, match="optimize"):
+    with pytest.raises(type(error), match=str(error)):
         lam_method.LAMMethod().generate(np.zeros((8, 8, 3), dtype=np.uint8), np.ones((8, 8), dtype=np.bool_))
     assert len(crops) == 3
     assert not any(crop.exists() for crop in crops)

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import io
+import json
 import os
 import threading
 import time
@@ -16,6 +17,7 @@ from httpx import AsyncClient
 from PIL import Image
 
 from splattie.api.routes import stats as stats_routes
+from splattie.methods.base import UnsuitablePhotoError
 from splattie.methods.registry import registry
 from splattie.storage.local import generation_folder
 from splattie.types import AssetType, GenerationResult
@@ -113,3 +115,32 @@ async def test_generations_wait_for_each_other(client: AsyncClient, monkeypatch:
     )
     assert [answer.status_code for answer in answers] == [200] * len(AssetType)
     assert side_by_side == [1] * len(AssetType)
+
+
+@pytest.mark.parametrize(
+    ("error", "code", "reason"),
+    [
+        (UnsuitablePhotoError("Splattie found no face in this photo."), 422, "Splattie found no face in this photo."),
+        (RuntimeError("no weights in /srv/private"), 500, "The server could not make this asset. Its log shows why."),
+    ],
+    ids=["photo", "server"],
+)
+async def test_a_failed_generation_tells_the_web_page_why(
+    client: AsyncClient, monkeypatch: pytest.MonkeyPatch, error: Exception, code: int, reason: str
+) -> None:
+    def fail() -> None:
+        raise error
+
+    _use(monkeypatch, fail)
+    page = {"Origin": "https://splattie.example"}
+    answer = await client.post("/generate-from-upload", files=_photo(), headers=page)
+    assert answer.status_code == code
+    assert answer.json() == {"detail": reason}
+    assert answer.headers["access-control-allow-origin"] in {"*", page["Origin"]}
+
+    photo_and_mask = {**_photo(), "mask": _photo()["image"]}
+    stream = (await client.post("/generate", files=photo_and_mask, headers=page)).text
+    *_, last = stream.strip().split("\n\n")
+    event, data = last.split("\n")
+    assert event == "event: error"
+    assert json.loads(data.removeprefix("data: ")) == {"detail": reason}
