@@ -25,7 +25,7 @@
   ```bash
   find -H data/uploads data/generations -type f ! -name '*.splattie' ! -name '*.zip' -delete
   ```
-- Statistics from older versions keep their visitor hashes. If you had not set `STATS_SALT`, run this in the same folder to replace them. The counts stay the same.
+- Statistics from older versions keep their visitor hashes. If the backend had no `STATS_SALT` in `backend/.env` or in its environment, run this in the same folder to replace them. The counts stay the same. A salt in `.env.local` had no effect.
 
   ```bash
   python3 -c "
