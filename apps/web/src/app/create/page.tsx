@@ -11,8 +11,8 @@ import styles from './page.module.css';
 type Step = 'upload' | 'preview' | 'generate';
 
 const ASSET_OPTIONS: { value: AssetType; label: string; hint: string }[] = [
-  { value: 'head', label: 'Head', hint: 'ready-made head, your photo is not used' },
-  { value: 'body', label: 'Body', hint: 'full body, head to feet' },
+  { value: 'head', label: 'Head', hint: 'clear, front-facing portrait' },
+  { value: 'body', label: 'Body', hint: 'full body, head to feet, arms down' },
   { value: 'object', label: 'Object', hint: 'single isolated object' },
   { value: 'quadruped_mammal', label: 'Animal', hint: 'four-legged mammal (cat, dog, horse, deer)' },
 ];
@@ -24,7 +24,7 @@ const BACKEND_OPTIONS: { value: ReconstructBackend; label: string; hint: string 
 ];
 
 const GENERATING_COPY: Record<AssetType, string> = {
-  head: 'Packing the ready-made head...',
+  head: 'Reconstructing head model...',
   body: 'Reconstructing body model...',
   object: 'Reconstructing and rigging object...',
   quadruped_mammal: 'Reconstructing and rigging quadruped...',
@@ -181,7 +181,7 @@ export default function CreatePage() {
         <div className={styles.generating}>
           <div className={styles.spinner} />
           <p>{GENERATING_COPY[assetType]}</p>
-          <p className={styles.hint}>This takes about 30 seconds on GPU.</p>
+          <p className={styles.hint}>This can take a few minutes, depending on the GPU.</p>
         </div>
       )}
     </main>

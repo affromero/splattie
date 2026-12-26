@@ -23,25 +23,25 @@ import shutil
 import sys
 from pathlib import Path
 
-import numpy as np
 from dotenv import load_dotenv
 from klogr import get_logger
 from PIL import Image
 from pydantic import ConfigDict
 from pydantic.dataclasses import dataclass
 
+from splattie.cli.batch import generate_one
 from splattie.methods.base import AssetGenerationMethod
 from splattie.methods.lam.method import LAMMethod
 from splattie.methods.lhm.method import LHMMethod
 from splattie.methods.object.method import ObjectRigMethod
 from splattie.methods.quadruped_mammal.method import QuadrupedMammalMethod
+from splattie.picture import read_picture
 from splattie.types import AssetType
 
 logger = get_logger()
 
 MODEL = "gemini-3-pro-image-preview"
 IMAGE_SIZE = "2K"
-_STORAGE = Path("data/generations")
 
 _BASE = (
     "Photorealistic studio portrait, plain seamless light-gray background, soft even "
@@ -450,15 +450,12 @@ def _regen(method: AssetGenerationMethod, images_dir: Path, output_dir: Path, as
         name = img_path.stem
         logger.info(f"[{asset_type.value} {i}/{len(images)}] {img_path.name}")
         try:
-            image = np.array(Image.open(img_path).convert("RGB"))
-            mask = np.ones(image.shape[:2], dtype=np.bool_)
-            result = method.generate(image, mask)
-            produced = _STORAGE / result.model_id / f"{result.model_id}.splattie"
             dest = output_dir / f"{name}.splattie"
-            shutil.copy(produced, dest)
+            result = generate_one(method, img_path, dest)
             logger.info(f"  OK -> {dest} ({result.num_gaussians} gaussians, {dest.stat().st_size // 1024} KB)")
         except Exception as exc:
-            logger.error(f"  FAILED {name}: {exc}")  # noqa: TRY400 - per-item failure, no traceback wanted
+            logger.error(f"  FAILED {name}")  # noqa: TRY400 - per-item failure, no traceback wanted
+            print(exc)  # the logger would read brackets as markup, and "[/x]" would end the batch
     method.unload()
 
 
@@ -497,7 +494,7 @@ _THUMB_SIZE = (600, 800)  # 3:4 portrait, matching the carousel card aspect
 
 def _make_thumbnail(src_png: Path, out_jpg: Path, size: tuple[int, int] = _THUMB_SIZE) -> None:
     """Pad the source to the card's 3:4 aspect (seamless bg) and downscale to a JPEG."""
-    im = Image.open(src_png).convert("RGB")
+    im = read_picture(src_png)
     w, h = im.size
     target = size[0] / size[1]
     ratio = w / h

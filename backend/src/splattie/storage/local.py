@@ -15,8 +15,10 @@ from klogr import get_logger
 
 logger = get_logger()
 
-GENERATION_DIR = Path("data/generations")
-WORK_DIR = Path("data/work")
+# The vendored pipelines change the working directory of the whole process while they run, so no path may depend on it.
+START_DIR = Path.cwd()
+GENERATION_DIR = START_DIR / "data/generations"
+WORK_DIR = START_DIR / "data/work"
 _WORK_PREFIX = "splattie-"
 
 
@@ -31,9 +33,8 @@ def generation_folder() -> Iterator[tuple[str, Path]]:
     WORK_DIR.mkdir(parents=True, exist_ok=True)
     GENERATION_DIR.mkdir(parents=True, exist_ok=True)
     remove_abandoned_work()
-    # Absolute paths: the vendored pipelines change the working directory.
-    served = GENERATION_DIR.resolve() / model_id
-    with _work_lock(fcntl.LOCK_SH), TemporaryDirectory(prefix=_WORK_PREFIX, dir=WORK_DIR.resolve()) as name:
+    served = GENERATION_DIR / model_id
+    with _work_lock(fcntl.LOCK_SH), TemporaryDirectory(prefix=_WORK_PREFIX, dir=WORK_DIR) as name:
         folder = Path(name) / model_id
         folder.mkdir()
         yield model_id, folder

@@ -41,9 +41,8 @@ async def test_health(client: AsyncClient) -> None:
 
 
 @pytest.fixture
-def storage(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    """Run in a data folder with one finished bundle, photos beside it as older versions left them, and a private file."""
-    monkeypatch.chdir(tmp_path)
+def storage(data: Path) -> Path:
+    """Fill the data folder with one finished bundle, photos beside it as older versions left them, and private files."""
     for name, content in {
         "generations/m1/m1.splattie": "bundle",
         "generations/m1/input.png": "private photo",
@@ -53,10 +52,10 @@ def storage(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
         "stats.db": "private",
         "...splattie": "private",
     }.items():
-        path = tmp_path / "data" / name
+        path = data / name
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(content)
-    return tmp_path
+    return data
 
 
 @pytest.mark.usefixtures("storage")
@@ -91,9 +90,9 @@ async def test_storage_answers_404_for_everything_else(client: AsyncClient, path
 
 @pytest.mark.parametrize("target", ["stats.db", "generations-old"])
 async def test_storage_never_follows_a_link_out_of_its_folder(client: AsyncClient, storage: Path, target: str) -> None:
-    (storage / "data" / target).write_text("private")
-    (storage / "data/generations/m2").mkdir()
-    (storage / "data/generations/m2/m2.splattie").symlink_to(storage / "data" / target)
+    (storage / target).write_text("private")
+    (storage / "generations/m2").mkdir()
+    (storage / "generations/m2/m2.splattie").symlink_to(storage / target)
     assert (await client.get("/storage/m2/m2.splattie")).status_code == 404
 
 
@@ -101,7 +100,7 @@ async def test_models(client: AsyncClient) -> None:
     response = await client.get("/models")
     assert response.status_code == 200
     data = response.json()
-    assert data["default"] == "gnm-bound-3dgs"
+    assert data["default"] == "lam"
     by_id = {m["id"]: m for m in data["methods"]}
     assert by_id["gnm-bound-3dgs"]["assetType"] == "head"
     assert by_id["lam"]["assetType"] == "head"
@@ -157,24 +156,25 @@ async def test_generate_from_upload_propagates_load_failure(
 ) -> None:
     """No silent fallback at the API layer: a model-load failure surfaces as an error.
 
-    Forces the default head workspace boundary to fail so it runs on any machine,
-    proving /generate-from-upload does not serve a demo bundle when the model can't load.
+    Forces the model load to fail so it runs on any machine, proving
+    /generate-from-upload does not serve a demo bundle when the model can't load.
     """
-    import splattie.methods.gnm_bound.method as gnm_method
+    import splattie.methods.lam.method as lam_method
 
-    def _boom(_workspace_dir: Path | None = None) -> tuple[Path, Path]:
-        msg = "simulated model-load failure (no calibrated workspace)"
+    def _boom() -> None:
+        msg = "simulated model-load failure (no GPU)"
         raise RuntimeError(msg)
 
-    monkeypatch.setattr(gnm_method, "require_gnm_bound_workspace", _boom)
+    monkeypatch.setattr(lam_method, "_load_model", _boom)
 
     img = Image.new("RGB", (200, 200), (128, 128, 128))
     buf = io.BytesIO()
     img.save(buf, format="PNG")
     buf.seek(0)
 
-    with pytest.raises(Exception):  # noqa: B017, PT011 - any failure is fine; the point is NO silent fallback
-        await client.post("/generate-from-upload", files={"image": ("test.png", buf, "image/png")})
+    response = await client.post("/generate-from-upload", files={"image": ("test.png", buf, "image/png")})
+    assert response.status_code == 500
+    assert "splattieUrl" not in response.json()
 
 
 @pytest.mark.skipif(not gpu_tests_enabled(), reason=GPU_TEST_SKIP_REASON)

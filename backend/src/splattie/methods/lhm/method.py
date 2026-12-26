@@ -11,6 +11,7 @@ LHM bundle adapter (Phase 1.C).
 from __future__ import annotations
 
 import json
+import traceback
 from pathlib import Path
 
 import numpy as np
@@ -19,6 +20,7 @@ from beartype import beartype
 from jaxtyping import Bool, UInt8, jaxtyped
 from klogr import get_logger
 
+from splattie.methods.base import UnsuitablePhotoError
 from splattie.methods.lhm.bundle import build_body_splattie
 from splattie.methods.lhm.runtime import VENDOR_LHM, chdir, inference_lock, load_inferrer
 from splattie.methods.registry import registry
@@ -92,22 +94,35 @@ class LHMMethod:
             # [53, 3]) bakes the arms into their photographed rest position; neutral
             # betas + canonical A-pose only if pose estimation is unavailable.
             if inferrer.pose_estimator is not None:
-                est = inferrer.pose_estimator(str(img_path))
-                betas = est.beta if est.beta is not None else np.zeros(_SHAPE_PARAM_DIM, dtype=np.float32)
-                pose_rotvec = est.full_pose  # [53, 3], or None when no full body detected
+                try:
+                    est = inferrer.pose_estimator(str(img_path))
+                except TypeError as exc:
+                    # Unless it sees exactly one person, LHM builds its answer without the required `ratio`.
+                    if "'ratio'" not in str(exc):
+                        raise
+                    msg = "Splattie needs a photo that shows exactly one person."
+                    raise UnsuitablePhotoError(msg) from exc
+                betas, pose_rotvec = est.beta, est.full_pose
             else:
                 logger.warning("LHM pose estimator unavailable → neutral betas + canonical A-pose")
                 betas = np.zeros(_SHAPE_PARAM_DIM, dtype=np.float32)
                 pose_rotvec = None
 
             logger.info("Running LHM infer_mesh (body gaussians baked to the photographed pose)...")
-            inferrer.infer_mesh(
-                str(img_path),
-                dump_tmp_dir=str(tmp_dir),
-                dump_mesh_dir=str(output_dir),
-                shape_param=betas,
-                pose_rotvec=pose_rotvec,
-            )
+            try:
+                inferrer.infer_mesh(
+                    str(img_path),
+                    dump_tmp_dir=str(tmp_dir),
+                    dump_mesh_dir=str(output_dir),
+                    shape_param=betas,
+                    pose_rotvec=pose_rotvec,
+                )
+            except AssertionError as exc:
+                # The step that cuts out the person has one assertion, without a text: the person is taller than wide.
+                if traceback.extract_tb(exc.__traceback__)[-1].name != "infer_preprocess_image":
+                    raise
+                msg = "Splattie needs a photo of the whole person, standing upright with the arms down."
+                raise UnsuitablePhotoError(msg) from exc
 
             # infer_mesh names the output after the image stem ("<id>.jpg" -> "<id>.ply").
             ply_path = output_dir / f"{model_id}.ply"

@@ -11,6 +11,13 @@ const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:8000';
 
 export { API_URL };
 
+/** Uses the reason that the server gives. HTTP/2 has no status text, so the code has to do when there is none. */
+async function failure(action: string, res: Response): Promise<Error> {
+  const body = (await res.json().catch(() => null)) as { detail?: unknown } | null;
+  const reason = typeof body?.detail === 'string' ? body.detail : `The server answered ${res.status}.`;
+  return new Error(`${action} failed. ${reason}`);
+}
+
 export async function segmentImage(image: File): Promise<SegmentResponse> {
   const formData = new FormData();
   formData.append('image', image);
@@ -21,7 +28,7 @@ export async function segmentImage(image: File): Promise<SegmentResponse> {
   });
 
   if (!res.ok) {
-    throw new Error(`Segmentation failed: ${res.statusText}`);
+    throw await failure('Segmentation', res);
   }
 
   return res.json();
@@ -46,7 +53,7 @@ export async function generateFromUpload(
   });
 
   if (!res.ok) {
-    throw new Error(`Generation failed: ${res.statusText}`);
+    throw await failure('Generation', res);
   }
 
   return res.json();
@@ -67,21 +74,23 @@ export async function generateHead(
   });
 
   if (!res.ok) {
-    throw new Error(`Generation failed: ${res.statusText}`);
+    throw await failure('Generation', res);
   }
 
   const reader = res.body?.getReader();
   if (!reader) throw new Error('No response body');
 
   const decoder = new TextDecoder();
+  let unfinishedLine = '';
   let result: GenerationResult | null = null;
 
   while (true) {
     const { done, value } = await reader.read();
     if (done) break;
 
-    const text = decoder.decode(value, { stream: true });
-    for (const line of text.split('\n')) {
+    const lines = (unfinishedLine + decoder.decode(value, { stream: true })).split('\n');
+    unfinishedLine = lines.pop() ?? '';
+    for (const line of lines) {
       if (!line.startsWith('data: ')) continue;
       const data = JSON.parse(line.slice(6));
 
@@ -89,6 +98,8 @@ export async function generateHead(
         onProgress(data as GenerationProgress);
       } else if ('modelId' in data) {
         result = data as GenerationResult;
+      } else if ('detail' in data) {
+        throw new Error(`Generation failed. ${data.detail}`);
       }
     }
   }

@@ -10,8 +10,9 @@ import contextlib
 import os
 import sys
 import threading
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from pathlib import Path
+from typing import Protocol
 
 import numpy as np
 import numpy.typing as npt
@@ -19,6 +20,7 @@ from beartype import beartype
 from jaxtyping import Bool, UInt8, jaxtyped
 from klogr import get_logger
 
+from splattie.methods.base import UnsuitablePhotoError
 from splattie.methods.bundle_common import (
     DEFAULT_STATES_HEAD,
     HEAD_RIG,
@@ -56,14 +58,16 @@ def _chdir(path: Path) -> Iterator[None]:
 
 
 @contextlib.contextmanager
-def _threads_finished() -> Iterator[None]:
-    """Wait for the threads that the block starts. The FLAME tracker draws the face in one and never joins it."""
-    before = set(threading.enumerate())
+def _drawings_finished() -> Iterator[None]:
+    """Wait until the FLAME tracker has drawn the face. It does so in threads of its own and never joins them.
+
+    Python names them after the drawing function. The server has other threads, and some of those never end.
+    """
     try:
         yield
     finally:
-        for thread in set(threading.enumerate()) - before:
-            if not thread.daemon:
+        for thread in threading.enumerate():
+            if thread.name.endswith("(log_media)"):
                 thread.join()
 
 
@@ -102,6 +106,41 @@ def _load_flame_tracker():
         sys.argv = saved_argv
     logger.info("FLAME tracker loaded")
     return _flame_tracker
+
+
+class _FaceTracker(Protocol):
+    """The parts of LAM's tracker that look for the face."""
+
+    vgghead_encoder: Callable[..., object]
+    preprocess: Callable[[str], int]
+
+
+def _face_found(tracker: _FaceTracker, photo: Path) -> bool:
+    """Let the tracker cut out the face. It looks for a head first, then for the face of that head.
+
+    The tracker takes every fault of the first search, such as full GPU memory, for a photo without a head. This
+    raises the fault instead. If the second search finds nothing, the tracker stops at landmarks that it never made.
+    """
+    find_head = tracker.vgghead_encoder
+    faults: list[Exception] = []
+
+    def keep_fault(*frame: object) -> object:
+        try:
+            return find_head(*frame)
+        except Exception as exc:
+            faults.append(exc)
+            raise
+
+    tracker.vgghead_encoder = keep_fault
+    try:
+        found = tracker.preprocess(str(photo)) == 0
+    except UnboundLocalError:
+        found = False
+    finally:
+        tracker.vgghead_encoder = find_head
+    if faults:
+        raise faults.pop()  # an error that its own function still holds would keep the GPU memory
+    return found
 
 
 def _patch_chumpy_compat() -> None:
@@ -172,7 +211,7 @@ def _load_model():
     return model, cfg
 
 
-@registry.register_variant
+@registry.register
 class LAMMethod:
     """LAM: Large Avatar Model for one-shot animatable Gaussian heads."""
 
@@ -208,7 +247,7 @@ class LAMMethod:
         mask: Bool[npt.NDArray[np.bool_], "h w"],
     ) -> GenerationResult:
         # No fallback: inference failure propagates as a 500 (no-fallback rule).
-        with generation_folder() as (model_id, output_dir), _threads_finished():
+        with generation_folder() as (model_id, output_dir), _drawings_finished():
             return self._generate_with_lam(image, model_id, output_dir)
 
     @jaxtyped(typechecker=beartype)
@@ -242,9 +281,11 @@ class LAMMethod:
                 str(output_dir / name) for name in ("preprocess", "tracking", "export")
             )
             # FLAME single-image fitting → cropped image + mask + shape params.
-            if tracker.preprocess(str(img_path)) != 0:
-                msg = "FLAME tracking preprocess failed (no face detected?)"
-                raise RuntimeError(msg)
+            if not _face_found(tracker, img_path):
+                msg = (
+                    "Splattie found no face in this photo. The whole head should be visible, with some space around it."
+                )
+                raise UnsuitablePhotoError(msg)
             if tracker.optimize() != 0:
                 msg = "FLAME tracking optimize failed"
                 raise RuntimeError(msg)

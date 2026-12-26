@@ -18,7 +18,7 @@ from splattie.methods.quadruped_mammal.method import QuadrupedMammalMethod
 from splattie.storage.local import get_storage_path, remove_abandoned_work
 
 # Keep explicit references so method modules are imported and registry decorators run.
-# GNMBoundHeadMethod makes the heads of the API. The API only lists LAMMethod, which the CLI uses.
+# LAMMethod makes the heads. GNMBoundHeadMethod does not read the photo, so the API only lists it.
 _REGISTERED_METHOD_CLASSES = (
     GNMBoundHeadMethod,
     LAMMethod,
@@ -32,6 +32,7 @@ _REGISTERED_METHOD_CLASSES = (
 async def _lifespan(_app: FastAPI) -> AsyncIterator[None]:
     remove_abandoned_work()
     yield
+    await generate.wait_for_generation()
 
 
 def create_app() -> FastAPI:

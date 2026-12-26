@@ -2,22 +2,32 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import time
-from collections.abc import AsyncGenerator
-from typing import Annotated
+from collections.abc import AsyncGenerator, Callable, Mapping
+from concurrent.futures import ThreadPoolExecutor
+from functools import partial
+from typing import Annotated, TypeVar
 
 import numpy as np
 from fastapi import APIRouter, HTTPException, Query, UploadFile
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse, StreamingResponse
+from klogr import get_logger
 from PIL import Image
 
 from splattie.api.picture import open_picture
-from splattie.methods.base import AssetGenerationMethod
+from splattie.methods.base import AssetGenerationMethod, UnsuitablePhotoError
 from splattie.methods.registry import registry
 from splattie.types import AssetType, ReconstructBackend
 
+logger = get_logger()
 router = APIRouter()
+T = TypeVar("T")
+
+# The methods share models, GPU memory and the working directory of the process, so they all run in this one thread.
+_generation_thread = ThreadPoolExecutor(max_workers=1, thread_name_prefix="generation")
 
 # Module-level so FastAPI resolves it via get_type_hints (a `Query(...)` written
 # directly in the signature becomes an unresolvable string under
@@ -40,6 +50,41 @@ def _method_for(asset_type: AssetType, backend: ReconstructBackend | None) -> As
     return method
 
 
+def _attempt(work: Callable[[], T]) -> T:
+    """Turn a failure into an answer that web pages can read. Only a problem with the photo is spelled out.
+
+    The logger keeps the variables of its caller. If the error were one of them, the photo and the GPU memory of the
+    failed generation would stay allocated, so the error that gets logged has no name here.
+    """
+    try:
+        return work()
+    except UnsuitablePhotoError as exc:
+        code, reason = 422, str(exc)
+    except Exception:
+        logger.exception("The generation failed.")
+        code, reason = 500, "The server could not make this asset. Its log shows why."
+    raise HTTPException(status_code=code, detail=reason)
+
+
+async def _in_generation_thread(work: Callable[[], T]) -> T:
+    """Wait for ``work`` and let the server answer other requests meanwhile."""
+    return await asyncio.get_running_loop().run_in_executor(_generation_thread, _attempt, work)
+
+
+async def wait_for_generation() -> None:
+    """Return when no generation runs, not even one whose visitor has left."""
+    await _in_generation_thread(lambda: None)
+
+
+def _generate(method: AssetGenerationMethod, photo: Image.Image, cutout: Image.Image | None) -> Mapping[str, object]:
+    """Make the asset and describe it. Without a cutout the whole photo counts."""
+    image = np.array(photo)
+    mask = np.ones(image.shape[:2], dtype=np.bool_) if cutout is None else np.array(cutout) > 127
+    start = time.monotonic()
+    result = method.generate(image, mask)
+    return {**result.model_dump(by_alias=True), "inferenceSeconds": round(time.monotonic() - start, 2)}
+
+
 @router.post("/generate")
 async def generate(
     image: UploadFile,
@@ -49,9 +94,11 @@ async def generate(
 ) -> StreamingResponse:
     """Generate a 3DGS asset from a photo and its mask. Returns an SSE stream.
 
-    The query parameters are those of ``/generate-from-upload``.
+    The stream ends with the event ``complete`` or ``error``. The query parameters are those of
+    ``/generate-from-upload``.
     """
-    photo, cutout = open_picture(image), open_picture(mask, "L")
+    photo = await run_in_threadpool(open_picture, image)
+    cutout = await run_in_threadpool(open_picture, mask, "L")
     if cutout.size != photo.size:
         raise HTTPException(status_code=400, detail="The mask must have the size of the photo.")
     return StreamingResponse(_generation_stream(photo, cutout, asset_type, backend), media_type="text/event-stream")
@@ -69,43 +116,29 @@ async def generate_from_upload(
     resolves the method behind it. ``?backend=<triposplat|trellis>`` optionally selects the quadruped
     reconstruction backend (ignored by the other categories).
     """
-    img = np.array(open_picture(image))
-    mask = np.ones(img.shape[:2], dtype=np.bool_)
-
-    gen = _method_for(asset_type, backend)
-    gen.load()
-
-    start = time.monotonic()
-    result = gen.generate(img, mask)
-    elapsed = time.monotonic() - start
-
-    return JSONResponse(
-        {**result.model_dump(by_alias=True), "inferenceSeconds": round(elapsed, 2)},
-    )
+    photo = await run_in_threadpool(open_picture, image)
+    method = _method_for(asset_type, backend)
+    await _in_generation_thread(method.load)
+    return JSONResponse(await _in_generation_thread(partial(_generate, method, photo, None)))
 
 
 async def _generation_stream(
-    image: Image.Image,
-    mask: Image.Image,
+    photo: Image.Image,
+    cutout: Image.Image,
     asset_type: AssetType,
     backend: ReconstructBackend | None,
 ) -> AsyncGenerator[str, None]:
     yield _sse("progress", {"stage": "loading_model", "pct": 10})
-
     method = _method_for(asset_type, backend)
-    method.load()
-
-    yield _sse("progress", {"stage": "generating", "pct": 50})
-
-    start = time.monotonic()
-    result = method.generate(np.array(image), np.array(mask) > 127)
-    elapsed = time.monotonic() - start
-
+    try:
+        await _in_generation_thread(method.load)
+        yield _sse("progress", {"stage": "generating", "pct": 50})
+        asset = await _in_generation_thread(partial(_generate, method, photo, cutout))
+    except HTTPException as exc:
+        yield _sse("error", {"detail": exc.detail})
+        return
     yield _sse("progress", {"stage": "done", "pct": 100})
-    yield _sse(
-        "complete",
-        {**result.model_dump(by_alias=True), "inferenceSeconds": round(elapsed, 2)},
-    )
+    yield _sse("complete", asset)
 
 
 def _sse(event: str, data: object) -> str:

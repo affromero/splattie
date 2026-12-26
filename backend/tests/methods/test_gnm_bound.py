@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import json
 import struct
+import subprocess
+import sys
 import zipfile
 from pathlib import Path
 
@@ -133,15 +135,13 @@ def _write_synthetic_gnm_workspace(workspace: Path) -> tuple[Path, Path]:
     return mesh_pkg, ckpt
 
 
-def test_gnm_bound_implements_protocol_and_is_default_head_method() -> None:
+def test_gnm_bound_is_listed_but_makes_no_heads_from_photos() -> None:
     method = GNMBoundHeadMethod()
     assert isinstance(method, AssetGenerationMethod)
     assert method.info.id == "gnm-bound-3dgs"
     assert method.info.asset_type is AssetType.head
     assert registry.get("gnm-bound-3dgs").info.id == "gnm-bound-3dgs"
-    assert registry.for_asset_type(AssetType.head).info.id == "gnm-bound-3dgs"
-    assert registry.default_method_id == "gnm-bound-3dgs"
-    assert registry.get("lam").info.id == "lam"
+    assert registry.for_asset_type(AssetType.head).info.id == "lam"
 
 
 def test_gnm_bound_generate_raises_when_workspace_unconfigured(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -151,6 +151,18 @@ def test_gnm_bound_generate_raises_when_workspace_unconfigured(monkeypatch: pyte
     mask = np.ones((64, 64), dtype=np.bool_)
     with pytest.raises(RuntimeError, match=DEFAULT_WORKSPACE_ENV):
         method.generate(image, mask)
+
+
+def test_gnm_bound_generate_keeps_only_the_bundle(data: Path, tmp_path: Path) -> None:
+    workspace = tmp_path / "workspace"
+    workspace.mkdir()
+    _write_synthetic_gnm_workspace(workspace)
+    result = GNMBoundHeadMethod(workspace).generate(
+        np.zeros((64, 64, 3), dtype=np.uint8), np.ones((64, 64), dtype=np.bool_)
+    )
+    bundle = f"{result.model_id}.splattie"
+    assert result.num_gaussians > 0
+    assert [path.name for path in (data / "generations").rglob("*") if path.is_file()] == [bundle]
 
 
 def test_eval_bound_gaussians_tracks_mesh_translation_exactly() -> None:
@@ -293,6 +305,15 @@ def test_bundle_gnm_bound_head_writes_widget_loadable_archive(tmp_path: Path) ->
         states = json.loads(zf.read("states.json"))
         assert states["states"]["hover"]["expression"]["expr_5"] == 1.0
         assert states["defaults"]["gaze"]["maxEyeYaw"] == 0.22
+
+
+def test_the_packing_command_writes_a_bundle(tmp_path: Path) -> None:
+    """CI installs no torch, so this also shows that packing works without it."""
+    mesh_package, checkpoint = _write_synthetic_gnm_workspace(tmp_path)
+    script = "from splattie.cli.app import main; main()"
+    options = ["--mesh-package", mesh_package, "--checkpoint", checkpoint, "--output-dir", tmp_path / "out"]
+    subprocess.run([sys.executable, "-c", script, "bundle-gnm-head", *options], check=True)
+    assert (tmp_path / "out" / "gnm-head.splattie").exists()
 
 
 def test_build_gnm_bone_tree_preserves_joint_hierarchy() -> None:

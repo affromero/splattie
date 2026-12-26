@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import MutableMapping
 from typing import TYPE_CHECKING
 
-from splattie.types import MethodInfo
+from splattie.types import AssetType, MethodInfo
 
 if TYPE_CHECKING:
     from splattie.methods.base import AssetGenerationMethod

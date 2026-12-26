@@ -17,9 +17,9 @@ issue.
   ends, also when it fails. If the server is killed first, the next start or
   generation deletes them, unless another one is still running.
 - The finished `.splattie` file stays in `data/generations` until the operator
-  deletes it, and everyone who knows its link can download it. Except for heads
-  made on `/create`, its manifest holds a SHA-256 hash of the processed image.
-  The hash does not show the photo, but it can confirm a match with a copy.
+  deletes it, and everyone who knows its link can download it. Its manifest holds
+  a SHA-256 hash of the processed image. The hash does not show the photo, but it
+  can confirm a match with a copy.
 - The admin panel (`/admin`) is the only authenticated surface.
   `ADMIN_PASSWORD` is compared in constant time; sessions are HMAC-SHA256
   signed cookies keyed by `SESSION_SECRET`, `HttpOnly`, `Secure`, and expire

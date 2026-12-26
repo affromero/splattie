@@ -2,7 +2,11 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
+import os
+import subprocess
+import sys
 import time
 from pathlib import Path
 
@@ -47,6 +51,21 @@ def test_visitor_hash_is_stable_per_day_and_anonymous() -> None:
     assert first != other_ip  # different person
     assert first != next_day  # cannot be tracked across days
     assert "1.2.3.4" not in first  # no raw PII leaks into the id
+
+
+@pytest.mark.parametrize("salt", ["", "secret"])
+def test_a_visitor_hash_cannot_be_rebuilt_without_the_salt(monkeypatch: pytest.MonkeyPatch, salt: str) -> None:
+    monkeypatch.setenv("STATS_SALT", salt)
+    guess = hashlib.sha256(f"|1970-01-01|1.2.3.4|{DESKTOP_UA}".encode()).hexdigest()
+    assert not guess.startswith(visitor_hash("1.2.3.4", DESKTOP_UA, 0))
+
+
+@pytest.mark.parametrize(("salt", "hashes"), [("", 2), ("secret", 1)])
+def test_a_restart_keeps_the_visitor_hash_only_with_a_salt(salt: str, hashes: int) -> None:
+    program = "from splattie.stats.store import visitor_hash; print(visitor_hash('1.2.3.4', 'browser', 0))"
+    environment = {**os.environ, "STATS_SALT": salt}
+    starts = [subprocess.check_output([sys.executable, "-c", program], env=environment) for _ in range(2)]
+    assert len(set(starts)) == hashes
 
 
 def test_counts_pageviews_and_unique_visitors(store: StatsStore) -> None:
