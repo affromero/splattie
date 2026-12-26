@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import gc
 import io
 import json
 import os
@@ -12,9 +13,11 @@ from collections.abc import Callable
 from pathlib import Path
 
 import pytest
-from httpx import AsyncClient
+from httpx import ASGITransport, AsyncClient
 from PIL import ExifTags, Image
 
+from splattie.api.app import create_app
+from splattie.api.routes import generate
 from splattie.api.routes import stats as stats_routes
 from splattie.methods.base import UnsuitablePhotoError
 from splattie.methods.registry import registry
@@ -77,6 +80,22 @@ async def test_the_server_answers_while_it_generates(
     assert list(vendor.iterdir()) == []
 
 
+async def test_the_server_answers_while_it_loads_a_model(client: AsyncClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    loading, answered = threading.Event(), threading.Event()
+
+    def load() -> None:
+        loading.set()
+        assert answered.wait(10), "the server gave no answer while it loaded the model"
+
+    monkeypatch.setattr(registry, "for_asset_type", lambda _asset_type: StandInMethod(loading=load))
+    files = {"image": _photo(), "mask": _photo()}
+    generation = asyncio.create_task(client.post("/generate", files=files))
+    assert await asyncio.to_thread(loading.wait, 10)
+    assert (await client.get("/health")).status_code == 200
+    answered.set()
+    assert "event: complete" in (await generation).text
+
+
 async def test_generations_wait_for_each_other(client: AsyncClient, monkeypatch: pytest.MonkeyPatch) -> None:
     """The methods share models, GPU memory and the working directory, so only one may run."""
     running: list[int] = []
@@ -126,6 +145,62 @@ async def test_a_failed_generation_tells_the_web_page_why(
     event, data = last.split("\n")
     assert event == "event: error"
     assert json.loads(data.removeprefix("data: ")) == {"detail": reason}
+
+
+@pytest.mark.parametrize("route", ["/generate", "/generate-from-upload"])
+@pytest.mark.parametrize("error", [RuntimeError, UnsuitablePhotoError])
+async def test_a_failed_generation_frees_its_memory(
+    client: AsyncClient, monkeypatch: pytest.MonkeyPatch, route: str, error: type[Exception]
+) -> None:
+    """PyTorch does not ask Python to look for leftovers when the GPU memory is full, so none may stay behind."""
+
+    class Tensor:
+        """Stands for the GPU memory of a model."""
+
+    def fail() -> None:
+        tensors = [Tensor()]
+        msg = f"no memory left after {len(tensors)} tensor"
+        raise error(msg)
+
+    def held() -> int:
+        return sum(isinstance(thing, Tensor | Image.Image) for thing in gc.get_objects())
+
+    _use(monkeypatch, fail)
+    gc.collect()
+    gc.disable()
+    try:
+        before = held()
+        await client.post(route, files={"image": _photo(), "mask": _photo()})
+        await generate.wait_for_generation()
+        assert held() == before
+    finally:
+        gc.enable()
+
+
+async def test_the_server_stops_after_the_generation_of_a_visitor_who_left(
+    data: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Otherwise the photo would stay on the disk, and nobody would learn why the generation failed."""
+    running = threading.Event()
+
+    def fail() -> None:
+        running.set()
+        time.sleep(0.3)
+        msg = "out of GPU memory"
+        raise RuntimeError(msg)
+
+    _use(monkeypatch, fail)
+    app = create_app()
+    async with (
+        app.router.lifespan_context(app),
+        AsyncClient(transport=ASGITransport(app), base_url="http://test") as visitor,
+    ):
+        files = {"image": _photo(), "mask": _photo()}
+        generation = asyncio.create_task(visitor.post("/generate", files=files))
+        assert await asyncio.to_thread(running.wait, 10)
+        generation.cancel()
+    assert not list((data / "work").glob("splattie-*"))
+    assert "out of GPU memory" in capsys.readouterr().out
 
 
 async def test_a_mask_fits_the_photo_as_the_browser_shows_it(

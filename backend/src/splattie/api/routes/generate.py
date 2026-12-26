@@ -50,19 +50,30 @@ def _method_for(asset_type: AssetType, backend: ReconstructBackend | None) -> As
     return method
 
 
-async def _in_generation_thread(work: Callable[[], T]) -> T:
-    """Wait for ``work`` and let the server answer other requests meanwhile.
+def _attempt(work: Callable[[], T]) -> T:
+    """Turn a failure into an answer that web pages can read. Only a problem with the photo is spelled out.
 
-    A failure becomes an answer that web pages can read. Only a problem with the photo is spelled out.
+    The logger keeps the variables of its caller. If the error were one of them, the photo and the GPU memory of the
+    failed generation would stay allocated, so the error that gets logged has no name here.
     """
     try:
-        return await asyncio.get_running_loop().run_in_executor(_generation_thread, work)
+        return work()
     except UnsuitablePhotoError as exc:
-        raise HTTPException(status_code=422, detail=str(exc)) from exc
-    except Exception as exc:
+        code, reason = 422, str(exc)
+    except Exception:
         logger.exception("The generation failed.")
-        detail = "The server could not make this asset. Its log shows why."
-        raise HTTPException(status_code=500, detail=detail) from exc
+        code, reason = 500, "The server could not make this asset. Its log shows why."
+    raise HTTPException(status_code=code, detail=reason)
+
+
+async def _in_generation_thread(work: Callable[[], T]) -> T:
+    """Wait for ``work`` and let the server answer other requests meanwhile."""
+    return await asyncio.get_running_loop().run_in_executor(_generation_thread, _attempt, work)
+
+
+async def wait_for_generation() -> None:
+    """Return when no generation runs, not even one whose visitor has left."""
+    await _in_generation_thread(lambda: None)
 
 
 def _generate(method: AssetGenerationMethod, photo: Image.Image, cutout: Image.Image | None) -> Mapping[str, object]:

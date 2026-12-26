@@ -404,17 +404,25 @@ def test_the_next_generation_deletes_the_photo_of_a_killed_one(data: Path) -> No
     assert _files(data) == []
 
 
-def test_a_changed_working_directory_does_not_move_the_files(
-    data: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """The vendored pipelines run in their own folders."""
+def test_a_changed_working_directory_does_not_move_the_files(tmp_path: Path) -> None:
+    """The vendored pipelines run in their own folders. Only a new process has the folders of a real server."""
     elsewhere = tmp_path / "elsewhere"
     elsewhere.mkdir()
-    with local.generation_folder() as (model_id, folder):
-        monkeypatch.chdir(elsewhere)
-        (folder / "input.png").write_text("photo")
-        (folder / f"{model_id}.splattie").write_text("bundle")
-    assert _files(data) == [f"generations/{model_id}/{model_id}.splattie"]
+    script = (
+        "import os\n"
+        "from splattie.storage.local import generation_folder, get_storage_path\n"
+        "with generation_folder() as (model_id, folder):\n"
+        "    os.chdir('elsewhere')\n"
+        "    (folder / 'input.png').write_text('photo')\n"
+        "    (folder / f'{model_id}.splattie').write_text('bundle')\n"
+        "assert get_storage_path(model_id, f'{model_id}.splattie'), 'the server lost the bundle'\n"
+        "print(model_id)\n"
+    )
+    env = {**os.environ, "PYTHONPATH": os.pathsep.join(sys.path)}
+    command = [sys.executable, "-c", script]
+    server = subprocess.run(command, stdout=subprocess.PIPE, text=True, env=env, cwd=tmp_path, check=True)
+    model_id = server.stdout.strip()
+    assert _files(tmp_path / "data") == [f"generations/{model_id}/{model_id}.splattie"]
     assert _files(elsewhere) == []
 
 

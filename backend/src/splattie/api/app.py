@@ -32,6 +32,7 @@ _REGISTERED_METHOD_CLASSES = (
 async def _lifespan(_app: FastAPI) -> AsyncIterator[None]:
     remove_abandoned_work()
     yield
+    await generate.wait_for_generation()
 
 
 def create_app() -> FastAPI:

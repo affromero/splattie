@@ -16,12 +16,13 @@ from splattie.types import GenerationResult
 class StandInMethod:
     """Stands in for a GPU method. ``work`` runs where the model would, and ``seen`` keeps each photo with its mask."""
 
-    def __init__(self, work: Callable[[], None] = lambda: None) -> None:
+    def __init__(self, work: Callable[[], None] = lambda: None, loading: Callable[[], None] = lambda: None) -> None:
         self._work = work
+        self._loading = loading
         self.seen: list[tuple[UInt8[npt.NDArray[np.uint8], "h w 3"], Bool[npt.NDArray[np.bool_], "h w"]]] = []
 
     def load(self) -> None:
-        """Nothing to load."""
+        self._loading()
 
     def unload(self) -> None:
         """Nothing to unload."""
