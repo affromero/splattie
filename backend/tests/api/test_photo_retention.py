@@ -9,6 +9,7 @@ import hashlib
 import io
 import json
 import os
+import struct
 import subprocess
 import sys
 import threading
@@ -59,6 +60,15 @@ def _damaged_texture() -> bytes:
     content = bytearray(buffer.getvalue())
     content[80:88] = (4).to_bytes(4, "little") + b"XXXX"
     return bytes(content)
+
+
+def _damaged_scan() -> bytes:
+    """Build a TIFF picture that names a fraction as the place of its pixels. Pillow answers with a TypeError."""
+    buffer = io.BytesIO()
+    Image.new("RGB", (8, 8)).save(buffer, format="TIFF")
+    place, damaged = (struct.pack("<HHL", 273, kind, 1) for kind in (4, 11))
+    assert buffer.getvalue().count(place) == 1
+    return buffer.getvalue().replace(place, damaged)
 
 
 def _client() -> AsyncClient:
@@ -357,7 +367,9 @@ async def test_a_mask_of_another_size_is_refused(data: Path) -> None:
 
 
 @pytest.mark.parametrize("path", ["/segment", "/generate-from-upload", "/generate"])
-@pytest.mark.parametrize("content", [b"not a picture", _damaged_texture()], ids=["text", "damaged texture"])
+@pytest.mark.parametrize(
+    "content", [b"not a picture", _damaged_texture(), _damaged_scan()], ids=["text", "damaged texture", "damaged scan"]
+)
 async def test_a_file_that_is_no_picture_is_refused_and_not_kept(data: Path, path: str, content: bytes) -> None:
     junk = ("photo.png", content, "image/png")
     async with _client() as client:

@@ -1,8 +1,7 @@
-"""Read picture files the way a browser shows them."""
+"""Read picture files upright and with all their tones."""
 
 from __future__ import annotations
 
-import struct
 from pathlib import Path
 from typing import BinaryIO
 
@@ -22,9 +21,10 @@ def read_picture(source: Path | BinaryIO, mode: str = "RGB") -> Image.Image:
     picture = Image.open(source)
     picture.load()
     try:
-        picture = ImageOps.exif_transpose(picture)
-    except (struct.error, SyntaxError, TypeError, ValueError) as exc:
-        logger.warning(f"The EXIF data of a picture is damaged, so it stays as it is stored: {exc}")
+        # In place, Pillow turns the picture before it writes the EXIF data again, which some photos do not survive.
+        ImageOps.exif_transpose(picture, in_place=True)
+    except Exception:
+        logger.warning("Pillow cannot read the EXIF data of a picture or write it again.")
     if picture.mode.startswith("I;16"):
         picture = Image.fromarray((np.asarray(picture) >> 8).astype(np.uint8))
     return picture.convert(mode)
