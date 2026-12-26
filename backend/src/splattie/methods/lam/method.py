@@ -112,8 +112,7 @@ class _FaceTracker(Protocol):
     """The parts of LAM's tracker that look for the face."""
 
     vgghead_encoder: Callable[..., object]
-
-    def preprocess(self, input_image_path: str) -> int: ...
+    preprocess: Callable[[str], int]
 
 
 def _face_found(tracker: _FaceTracker, photo: Path) -> bool:
