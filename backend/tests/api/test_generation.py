@@ -28,12 +28,12 @@ def _use(monkeypatch: pytest.MonkeyPatch, work: Callable[[], None]) -> None:
     monkeypatch.setattr(registry, "for_asset_type", lambda _asset_type: StandInMethod(work))
 
 
-def _photo(width: int = 8, height: int = 8, orientation: int = 1) -> dict[str, tuple[str, bytes, str]]:
+def _photo(width: int = 8, height: int = 8, orientation: int = 1) -> tuple[str, bytes, str]:
     buffer = io.BytesIO()
     exif = Image.Exif()
     exif[ExifTags.Base.Orientation] = orientation
     Image.new("RGB", (width, height), (200, 30, 30)).save(buffer, format="PNG", exif=exif)
-    return {"image": ("photo.png", buffer.getvalue(), "image/png")}
+    return "photo.png", buffer.getvalue(), "image/png"
 
 
 async def test_the_server_answers_while_it_generates(
@@ -61,12 +61,12 @@ async def test_the_server_answers_while_it_generates(
     finished.parent.mkdir(parents=True)
     finished.write_text("older bundle")
 
-    generation = asyncio.create_task(client.post("/generate-from-upload", files=_photo()))
+    generation = asyncio.create_task(client.post("/generate-from-upload", files={"image": _photo()}))
     assert await asyncio.to_thread(running.wait, 10)
     assert (await client.get("/health")).status_code == 200
     assert (await client.get("/storage/m1/m1.splattie")).text == "older bundle"
     assert (await client.post("/track", content="{}")).status_code == 204
-    assert (await client.post("/segment", files=_photo())).status_code == 200
+    assert (await client.post("/segment", files={"image": _photo()})).status_code == 200
     assert not generation.done()
     answered.set()
 
@@ -91,7 +91,7 @@ async def test_generations_wait_for_each_other(client: AsyncClient, monkeypatch:
     _use(monkeypatch, work)
     answers = await asyncio.gather(
         *(
-            client.post("/generate-from-upload", params={"assetType": asset_type}, files=_photo())
+            client.post("/generate-from-upload", params={"assetType": asset_type}, files={"image": _photo()})
             for asset_type in AssetType
         )
     )
@@ -115,12 +115,12 @@ async def test_a_failed_generation_tells_the_web_page_why(
 
     _use(monkeypatch, fail)
     page = {"Origin": "https://splattie.example"}
-    answer = await client.post("/generate-from-upload", files=_photo(), headers=page)
+    answer = await client.post("/generate-from-upload", files={"image": _photo()}, headers=page)
     assert answer.status_code == code
     assert answer.json() == {"detail": reason}
     assert answer.headers["access-control-allow-origin"] in {"*", page["Origin"]}
 
-    photo_and_mask = {**_photo(), "mask": _photo()["image"]}
+    photo_and_mask = {"image": _photo(), "mask": _photo()}
     stream = (await client.post("/generate", files=photo_and_mask, headers=page)).text
     *_, last = stream.strip().split("\n\n")
     event, data = last.split("\n")
@@ -134,8 +134,8 @@ async def test_a_mask_fits_the_photo_as_the_browser_shows_it(
     """The phone stored this portrait sideways. The browser turns it, so its mask is upright."""
     method = StandInMethod()
     monkeypatch.setattr(registry, "for_asset_type", lambda _asset_type: method)
-    photo, mask = _photo(width=8, height=4, orientation=6), _photo(width=4, height=8)
-    answer = await client.post("/generate", files={**photo, "mask": mask["image"]})
+    files = {"image": _photo(width=8, height=4, orientation=6), "mask": _photo(width=4, height=8)}
+    answer = await client.post("/generate", files=files)
     assert answer.status_code == 200
     ((seen_photo, seen_mask),) = method.seen
     assert seen_photo.shape == (8, 4, 3)

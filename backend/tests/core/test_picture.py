@@ -24,9 +24,9 @@ _STORED = {
 }
 
 
-def _file(pixels: np.ndarray, kind: str, **options: object) -> io.BytesIO:
+def _file(picture: Image.Image, kind: str, **options: object) -> io.BytesIO:
     file = io.BytesIO()
-    Image.fromarray(np.ascontiguousarray(pixels)).save(file, format=kind, **options)
+    picture.save(file, format=kind, **options)
     file.seek(0)
     return file
 
@@ -36,17 +36,18 @@ def _file(pixels: np.ndarray, kind: str, **options: object) -> io.BytesIO:
 def test_a_photo_is_turned_the_way_the_camera_was_held(orientation: int, kind: str) -> None:
     exif = Image.Exif()
     exif[ExifTags.Base.Orientation] = orientation
-    picture = read_picture(_file(_STORED[orientation], kind, exif=exif), "L")
+    stored = Image.fromarray(np.ascontiguousarray(_STORED[orientation]))
+    picture = read_picture(_file(stored, kind, exif=exif), "L")
     np.testing.assert_array_equal(np.array(picture), _UPRIGHT)
 
 
 @pytest.mark.parametrize("kind", ["PNG", "TIFF"])
 def test_16_bit_gray_keeps_its_tones(kind: str) -> None:
     tones = np.array([[0, 257, 32896, 65535]], dtype=np.uint16)
-    picture = read_picture(_file(tones, kind))
+    picture = read_picture(_file(Image.fromarray(tones), kind))
     np.testing.assert_array_equal(np.array(picture)[0], [[0] * 3, [1] * 3, [128] * 3, [255] * 3])
 
 
 def test_a_photo_with_damaged_exif_data_is_read_as_it_is_stored() -> None:
-    picture = read_picture(_file(_UPRIGHT, "PNG", exif=b"Exif\x00\x00damaged"), "L")
+    picture = read_picture(_file(Image.fromarray(_UPRIGHT), "PNG", exif=b"Exif\x00\x00damaged"), "L")
     np.testing.assert_array_equal(np.array(picture), _UPRIGHT)
