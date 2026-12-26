@@ -9,7 +9,7 @@
 - When a generation fails, `/create` says why. A photo that a method cannot use answers 422 with the reason, for example that it shows no face, several people or no four-legged mammal. Everything else answers 500 and points to the log of the server. Until now the page only said "Failed to fetch". `/generate` ends its stream with the event `error`.
 - Photos from phones arrive upright, on `/create`, in `generate-splattie-batch` and in the demo commands. Phones store many photos sideways and note the rotation in the EXIF data, which was ignored.
 - 16-bit gray pictures keep their tones. Until now they turned almost white.
-- Without `STATS_SALT` the visitor hashes in the statistics use a random salt. Until now they had none, so anyone with the database could find the IP address behind a hash by trying all of them. A restart counts the visitors of that day again. Set `STATS_SALT` to avoid that.
+- Without `STATS_SALT` the visitor hashes in the statistics use a random salt. Until now they had none, so anyone with the database could find the IP address behind a hash by trying all of them. A restart counts the visitors of that day again. To avoid that, set `STATS_SALT` in `backend/.env`, or with Docker in the environment of `docker compose`.
 - The `splattie` commands start without PyTorch. Until now even `add-manifest`, which stamps older assets, needed the GPU packages.
 - The self-host steps put `.env.local` into `apps/web`, where `npm run dev` reads it.
 
@@ -24,6 +24,17 @@
 
   ```bash
   find -H data/uploads data/generations -type f ! -name '*.splattie' ! -name '*.zip' -delete
+  ```
+- Statistics from older versions keep their visitor hashes. If you had not set `STATS_SALT`, run this in the same folder to replace them. The counts stay the same.
+
+  ```bash
+  python3 -c "
+  import sqlite3
+  db = sqlite3.connect('data/stats.db')
+  db.execute('UPDATE events SET visitor = first FROM (SELECT visitor AS old, min(id) AS first FROM events GROUP BY visitor) WHERE visitor = old')
+  db.commit()
+  db.execute('VACUUM')
+  "
   ```
 
 ## [0.3.3] - 2026-08-14

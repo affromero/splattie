@@ -86,14 +86,6 @@
       "mode": "all",
       "file": "apps/web/src/lib/api-client.ts",
       "kind": "exports",
-      "name": "generateHead",
-      "reason": "Existing unreferenced API client export. Review the head generator caller contract separately from adding the scanner."
-    },
-    {
-      "tool": "knip",
-      "mode": "all",
-      "file": "apps/web/src/lib/api-client.ts",
-      "kind": "exports",
       "name": "segmentImage",
       "reason": "Existing unreferenced API client export. Review alongside the upload and segmentation flow."
     },

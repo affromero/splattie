@@ -64,7 +64,7 @@ def visitor_hash(ip: str, user_agent: str, ts: int) -> str:
     """Daily-rotating, salted, one-way visitor identifier.
 
     There are few enough IP addresses to try them all, so only a secret salt keeps the hash one-way. Without
-    ``STATS_SALT`` each start of the server draws a random one and counts the visitors of that day again.
+    ``STATS_SALT`` each process draws a random one, so a restart counts the visitors of that day again.
     """
     day = time.strftime("%Y-%m-%d", time.gmtime(ts))
     salt = os.environ.get("STATS_SALT") or _RANDOM_SALT
