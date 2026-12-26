@@ -98,6 +98,8 @@ class _FaceTracker:
             self.crops.append(Path(folder) / "input" / "00000.png")
             self.crops[-1].parent.mkdir(parents=True)
             self.crops[-1].write_bytes(self.photo)
+        if self._failing_step == "landmarks":
+            raise UnboundLocalError
         return int(self._failing_step == "preprocess")
 
     def optimize(self) -> int:
@@ -268,7 +270,11 @@ async def test_a_head_is_made_from_the_photo(data: Path, tmp_path: Path, monkeyp
 
 @pytest.mark.parametrize(
     ("failing_step", "error", "reason"),
-    [("preprocess", UnsuitablePhotoError, "no face"), ("optimize", RuntimeError, "optimize")],
+    [
+        ("preprocess", UnsuitablePhotoError, "no face"),
+        ("landmarks", UnsuitablePhotoError, "no face"),
+        ("optimize", RuntimeError, "optimize"),
+    ],
 )
 def test_nothing_is_left_when_face_tracking_fails(
     data: Path, monkeypatch: pytest.MonkeyPatch, failing_step: str, error: type[Exception], reason: str

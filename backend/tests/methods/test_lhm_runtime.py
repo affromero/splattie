@@ -4,12 +4,15 @@ from __future__ import annotations
 
 import hashlib
 import sys
+from contextlib import nullcontext
 from pathlib import Path
 from types import ModuleType, SimpleNamespace
 
+import numpy as np
 import pytest
 
-from splattie.methods.lhm import assets, runtime
+from splattie.methods.base import UnsuitablePhotoError
+from splattie.methods.lhm import assets, method, runtime
 from splattie.methods.lhm.assets import MODEL_REVISION, model_snapshot
 
 
@@ -122,3 +125,24 @@ def test_changed_assets_fail_before_vendor_initialization(
     assert sys.argv is original_argv
     assert list(sys.path) == original_path
     assert Path.cwd() == original_cwd
+
+
+@pytest.mark.usefixtures("data")
+@pytest.mark.parametrize(
+    ("answer", "error", "reason"),
+    [
+        ("SMPLXOutput.__init__() missing 1 required positional argument: 'ratio'", UnsuitablePhotoError, "one person"),
+        ("unsupported operand type(s)", TypeError, "operand"),
+    ],
+    ids=["nobody or a group", "another fault"],
+)
+def test_a_photo_without_exactly_one_person_is_named_as_the_reason(
+    monkeypatch: pytest.MonkeyPatch, answer: str, error: type[Exception], reason: str
+) -> None:
+    def estimate(_photo: str) -> None:
+        raise TypeError(answer)
+
+    monkeypatch.setattr(method, "load_inferrer", lambda: SimpleNamespace(pose_estimator=estimate))
+    monkeypatch.setattr(method, "chdir", lambda _path: nullcontext())
+    with pytest.raises(error, match=reason):
+        method.LHMMethod().generate(np.zeros((8, 8, 3), dtype=np.uint8), np.ones((8, 8), dtype=np.bool_))

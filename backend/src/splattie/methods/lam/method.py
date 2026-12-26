@@ -10,7 +10,7 @@ import contextlib
 import os
 import sys
 import threading
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from pathlib import Path
 
 import numpy as np
@@ -105,6 +105,17 @@ def _load_flame_tracker():
         sys.argv = saved_argv
     logger.info("FLAME tracker loaded")
     return _flame_tracker
+
+
+def _face_found(preprocess: Callable[[str], int], photo: Path) -> bool:
+    """Let the tracker cut out the face. It looks for a head first, then for the face of that head.
+
+    If only the second search finds nothing, the tracker stops at landmarks that it never made.
+    """
+    try:
+        return preprocess(str(photo)) == 0
+    except UnboundLocalError:
+        return False
 
 
 def _patch_chumpy_compat() -> None:
@@ -245,7 +256,7 @@ class LAMMethod:
                 str(output_dir / name) for name in ("preprocess", "tracking", "export")
             )
             # FLAME single-image fitting → cropped image + mask + shape params.
-            if tracker.preprocess(str(img_path)) != 0:
+            if not _face_found(tracker.preprocess, img_path):
                 msg = "Splattie found no face in this photo."
                 raise UnsuitablePhotoError(msg)
             if tracker.optimize() != 0:

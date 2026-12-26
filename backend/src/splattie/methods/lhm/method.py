@@ -19,6 +19,7 @@ from beartype import beartype
 from jaxtyping import Bool, UInt8, jaxtyped
 from klogr import get_logger
 
+from splattie.methods.base import UnsuitablePhotoError
 from splattie.methods.lhm.bundle import build_body_splattie
 from splattie.methods.lhm.runtime import VENDOR_LHM, chdir, inference_lock, load_inferrer
 from splattie.methods.registry import registry
@@ -92,9 +93,15 @@ class LHMMethod:
             # [53, 3]) bakes the arms into their photographed rest position; neutral
             # betas + canonical A-pose only if pose estimation is unavailable.
             if inferrer.pose_estimator is not None:
-                est = inferrer.pose_estimator(str(img_path))
-                betas = est.beta if est.beta is not None else np.zeros(_SHAPE_PARAM_DIM, dtype=np.float32)
-                pose_rotvec = est.full_pose  # [53, 3], or None when no full body detected
+                try:
+                    est = inferrer.pose_estimator(str(img_path))
+                except TypeError as exc:
+                    # Unless it sees exactly one person, LHM builds its answer without the required `ratio`.
+                    if "'ratio'" not in str(exc):
+                        raise
+                    msg = "Splattie needs a photo that shows exactly one person."
+                    raise UnsuitablePhotoError(msg) from exc
+                betas, pose_rotvec = est.beta, est.full_pose
             else:
                 logger.warning("LHM pose estimator unavailable → neutral betas + canonical A-pose")
                 betas = np.zeros(_SHAPE_PARAM_DIM, dtype=np.float32)
