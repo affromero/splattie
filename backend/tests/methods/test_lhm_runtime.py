@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import sys
+from collections.abc import Callable
 from contextlib import nullcontext
 from pathlib import Path
 from types import ModuleType, SimpleNamespace
@@ -146,3 +147,26 @@ def test_a_photo_without_exactly_one_person_is_named_as_the_reason(
     monkeypatch.setattr(method, "chdir", lambda _path: nullcontext())
     with pytest.raises(error, match=reason):
         method.LHMMethod().generate(np.zeros((8, 8, 3), dtype=np.uint8), np.ones((8, 8), dtype=np.bool_))
+
+
+@pytest.mark.usefixtures("data")
+def test_a_person_that_lhm_cannot_crop_is_named_as_the_reason(monkeypatch: pytest.MonkeyPatch) -> None:
+    """LHM stops with a bare assertion if the person is wider than tall. Its other assertions are faults."""
+
+    def infer_preprocess_image() -> None:
+        raise AssertionError
+
+    def load_the_weights() -> None:
+        msg = "wrong shape"
+        raise AssertionError(msg)
+
+    def generate(step: Callable[[], None]) -> None:
+        inferrer = SimpleNamespace(pose_estimator=None, infer_mesh=lambda *_, **__: step())
+        monkeypatch.setattr(method, "load_inferrer", lambda: inferrer)
+        method.LHMMethod().generate(np.zeros((8, 8, 3), dtype=np.uint8), np.ones((8, 8), dtype=np.bool_))
+
+    monkeypatch.setattr(method, "chdir", lambda _path: nullcontext())
+    with pytest.raises(UnsuitablePhotoError, match="whole person"):
+        generate(infer_preprocess_image)
+    with pytest.raises(AssertionError, match="wrong shape"):
+        generate(load_the_weights)

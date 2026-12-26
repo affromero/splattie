@@ -11,6 +11,7 @@ LHM bundle adapter (Phase 1.C).
 from __future__ import annotations
 
 import json
+import traceback
 from pathlib import Path
 
 import numpy as np
@@ -108,13 +109,20 @@ class LHMMethod:
                 pose_rotvec = None
 
             logger.info("Running LHM infer_mesh (body gaussians baked to the photographed pose)...")
-            inferrer.infer_mesh(
-                str(img_path),
-                dump_tmp_dir=str(tmp_dir),
-                dump_mesh_dir=str(output_dir),
-                shape_param=betas,
-                pose_rotvec=pose_rotvec,
-            )
+            try:
+                inferrer.infer_mesh(
+                    str(img_path),
+                    dump_tmp_dir=str(tmp_dir),
+                    dump_mesh_dir=str(output_dir),
+                    shape_param=betas,
+                    pose_rotvec=pose_rotvec,
+                )
+            except AssertionError as exc:
+                # The step that cuts out the person has one assertion, without a text: the person is taller than wide.
+                if traceback.extract_tb(exc.__traceback__)[-1].name != "infer_preprocess_image":
+                    raise
+                msg = "Splattie needs a photo of the whole person, standing upright with the arms down."
+                raise UnsuitablePhotoError(msg) from exc
 
             # infer_mesh names the output after the image stem ("<id>.jpg" -> "<id>.ply").
             ply_path = output_dir / f"{model_id}.ply"

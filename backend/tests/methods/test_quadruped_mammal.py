@@ -24,6 +24,7 @@ pytest.importorskip("torch")
 pytest.importorskip("pytorch3d")
 pytest.importorskip("gsplat")
 
+from splattie.methods.base import UnsuitablePhotoError
 from splattie.methods.quadruped_mammal import runtime
 from splattie.methods.quadruped_mammal.bind import (
     _MAX_CENTER_YAW,
@@ -33,7 +34,7 @@ from splattie.methods.quadruped_mammal.bind import (
 from splattie.methods.quadruped_mammal.fit import _initial_alignment, _swap_lr, _umeyama
 from splattie.methods.quadruped_mammal.gaussians import viewmat
 from splattie.methods.quadruped_mammal.keypoints import _reproj_error, _triangulate_one
-from splattie.methods.quadruped_mammal.schemas import Keypoints3D, NotAQuadrupedMammalError
+from splattie.methods.quadruped_mammal.schemas import Keypoints3D
 
 
 def test_umeyama_recovers_known_similarity() -> None:
@@ -90,7 +91,7 @@ def test_detection_gate_rejects_too_few_keypoints() -> None:
     """Non-mammals triangulate too few anchors -> the fit must refuse (no fallback)."""
     template = np.zeros((33, 3), np.float32)
     lookup = {"nose": np.array([0, 0, 1], np.float32), "tail_end": np.array([0, 0, -1], np.float32)}
-    with pytest.raises(NotAQuadrupedMammalError):
+    with pytest.raises(UnsuitablePhotoError, match="four-legged"):
         _initial_alignment(template, lookup)
 
 

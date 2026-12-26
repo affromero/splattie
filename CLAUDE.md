@@ -70,7 +70,7 @@ docker compose -f deploy/docker-compose.gpu.yml up -d --build  # self-host GPU s
 2. **TypeScript strict** — no `any`
 3. **Server Components by default** — `'use client'` only for interactive
 4. **Python: uv only** — pip is FORBIDDEN
-5. **Swappable methods** — all asset generation goes through the `AssetGenerationMethod` protocol with an `asset_type` discriminator (head/body/object/quadruped_mammal). The quadruped path is detection-gated: non-mammals (no SuperAnimal detection) raise `NotAQuadrupedMammalError` — no fallback rig
+5. **Swappable methods** — all asset generation goes through the `AssetGenerationMethod` protocol with an `asset_type` discriminator (head/body/object/quadruped_mammal). The quadruped path is detection-gated: non-mammals (no SuperAnimal detection) raise `UnsuitablePhotoError` — no fallback rig
 6. **Client-side animation** — the widget animates in the browser, no server roundtrip
 7. **Port 4001** — frontend dev and production
 8. **Port 8000** — backend API

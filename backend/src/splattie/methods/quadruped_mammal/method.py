@@ -2,7 +2,7 @@
 
 Single image -> gaussian splat (TripoSplat by default, TRELLIS optional) -> 3D SuperAnimal
 keypoints -> keypoint-anchored SMAL fit -> LBS bind -> gaze-enabled `.splattie`. Non-mammals are
-rejected by the fit's detection gate (NotAQuadrupedMammalError) — there is no fallback rig.
+rejected by the fit's detection gate (UnsuitablePhotoError) — there is no fallback rig.
 
 The reconstruction backend is a per-request ``ReconstructBackend`` choice (default TripoSplat — cleaner
 animal faces) passed to the constructor by the API / CLI / create page; ``trellis`` is the alternative.
@@ -28,7 +28,7 @@ from splattie.types import AssetType, GenerationResult, MethodCapabilities, Meth
 logger = get_logger()
 
 METHOD_ID = "trellis-smal-quadruped"
-# Gate is detection-only: the fit raises NotAQuadrupedMammalError when SuperAnimal can't find
+# Gate is detection-only: the fit raises UnsuitablePhotoError when SuperAnimal can't find
 # a quadruped (non-mammals). Calibration showed |betas| does NOT separate out-of-family
 # megafauna (deer 1.00 vs elephant 1.04), so there is no reliable shape gate — such inputs are
 # in-scope-but-degraded. shape_norm is still recorded in diagnostics for observability.
@@ -115,7 +115,7 @@ class QuadrupedMammalMethod:
             splat = GaussianSplat(gaussian_ply)
             smal = SMAL(str(runtime.SMAL_PKL), device=DEVICE)
             keypoints = detect_keypoints_3d(smal, splat, pipeline_dir / "keypoints")
-            fit = fit_smal(smal, splat, keypoints)  # raises NotAQuadrupedMammalError for non-mammals
+            fit = fit_smal(smal, splat, keypoints)  # raises UnsuitablePhotoError for non-mammals
             logger.info(f"Quadruped SMAL fit {model_id}: {fit.diagnostics.model_dump(by_alias=True)}")
             bundle_path, num_gaussians = bind_and_bundle(
                 smal,

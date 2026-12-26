@@ -12,6 +12,7 @@ import sys
 import threading
 from collections.abc import Callable, Iterator
 from pathlib import Path
+from typing import Protocol
 
 import numpy as np
 import numpy.typing as npt
@@ -107,15 +108,40 @@ def _load_flame_tracker():
     return _flame_tracker
 
 
-def _face_found(preprocess: Callable[[str], int], photo: Path) -> bool:
+class _FaceTracker(Protocol):
+    """The parts of LAM's tracker that look for the face."""
+
+    vgghead_encoder: Callable[..., object]
+
+    def preprocess(self, input_image_path: str) -> int: ...
+
+
+def _face_found(tracker: _FaceTracker, photo: Path) -> bool:
     """Let the tracker cut out the face. It looks for a head first, then for the face of that head.
 
-    If only the second search finds nothing, the tracker stops at landmarks that it never made.
+    The tracker takes every fault of the first search, such as full GPU memory, for a photo without a head. This
+    raises the fault instead. If the second search finds nothing, the tracker stops at landmarks that it never made.
     """
+    find_head = tracker.vgghead_encoder
+    faults: list[Exception] = []
+
+    def keep_fault(*frame: object) -> object:
+        try:
+            return find_head(*frame)
+        except Exception as exc:
+            faults.append(exc)
+            raise
+
+    tracker.vgghead_encoder = keep_fault
     try:
-        return preprocess(str(photo)) == 0
+        found = tracker.preprocess(str(photo)) == 0
     except UnboundLocalError:
-        return False
+        found = False
+    finally:
+        tracker.vgghead_encoder = find_head
+    if faults:
+        raise faults.pop()  # an error that its own function still holds would keep the GPU memory
+    return found
 
 
 def _patch_chumpy_compat() -> None:
@@ -256,8 +282,10 @@ class LAMMethod:
                 str(output_dir / name) for name in ("preprocess", "tracking", "export")
             )
             # FLAME single-image fitting → cropped image + mask + shape params.
-            if not _face_found(tracker.preprocess, img_path):
-                msg = "Splattie found no face in this photo."
+            if not _face_found(tracker, img_path):
+                msg = (
+                    "Splattie found no face in this photo. The whole head should be visible, with some space around it."
+                )
                 raise UnsuitablePhotoError(msg)
             if tracker.optimize() != 0:
                 msg = "FLAME tracking optimize failed"

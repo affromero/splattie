@@ -116,7 +116,7 @@ Two stages: a **generator** (image → 3D) and a **rigger** (3D → skeleton + s
 
 ## Quadruped mammals — vs. TripoSplat/TRELLIS → SuperAnimal → SMAL (single image → 3DGS → keypoint-anchored SMAL fit)
 
-Three stages: **reconstruct** the splat, detect **keypoints**, fit the parametric **SMAL** rig. The detection gate is deliberate — no SuperAnimal detection ⇒ `NotAQuadrupedMammalError`, no fallback rig.
+Three stages: **reconstruct** the splat, detect **keypoints**, fit the parametric **SMAL** rig. The detection gate is deliberate — no SuperAnimal detection ⇒ `UnsuitablePhotoError`, no fallback rig.
 
 | Method | Role | Input | Output | License | Status |
 |--------|------|-------|--------|---------|--------|

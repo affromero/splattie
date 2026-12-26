@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import errno
 import fcntl
+import gc
 import hashlib
 import io
 import json
@@ -14,6 +15,7 @@ import subprocess
 import sys
 import threading
 import time
+import weakref
 import zipfile
 from collections.abc import Callable, Mapping
 from concurrent.futures import ThreadPoolExecutor
@@ -102,12 +104,21 @@ class _FaceTracker:
         self.photo = b""
         self.crops: list[Path] = []
 
+    def vgghead_encoder(self, *_frame: object) -> None:
+        if self._failing_step == "detector":
+            msg = "out of GPU memory"
+            raise RuntimeError(msg)
+
     def preprocess(self, photo: str) -> int:
         self.photo = Path(photo).read_bytes()
         for folder in (self.output_preprocess, self.output_tracking, self.output_export):
             self.crops.append(Path(folder) / "input" / "00000.png")
             self.crops[-1].parent.mkdir(parents=True)
             self.crops[-1].write_bytes(self.photo)
+        try:
+            self.vgghead_encoder(self.photo, 0)
+        except RuntimeError:
+            return 1
         if self._failing_step == "landmarks":
             raise UnboundLocalError
         return int(self._failing_step == "preprocess")
@@ -283,6 +294,7 @@ async def test_a_head_is_made_from_the_photo(data: Path, tmp_path: Path, monkeyp
     [
         ("preprocess", UnsuitablePhotoError, "no face"),
         ("landmarks", UnsuitablePhotoError, "no face"),
+        ("detector", RuntimeError, "out of GPU memory"),
         ("optimize", RuntimeError, "optimize"),
     ],
 )
@@ -296,6 +308,28 @@ def test_nothing_is_left_when_face_tracking_fails(
     assert len(tracker.crops) == 3
     assert not any(crop.exists() for crop in tracker.crops)
     assert _files(data) == []
+
+
+async def test_a_failed_face_search_frees_its_memory(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    class Tensor:
+        """Stands for the GPU memory of the head detector."""
+
+    tensors: list[weakref.ref[Tensor]] = []
+
+    class Tracker(_FaceTracker):
+        def vgghead_encoder(self, *_frame: object) -> None:
+            tensor = Tensor()
+            tensors.append(weakref.ref(tensor))
+            super().vgghead_encoder()
+
+    _stand_in_for_lam(monkeypatch, tmp_path, Tracker("detector"))
+    gc.disable()
+    try:
+        async with _client() as client:
+            await client.post("/generate-from-upload", files={"image": _picture()})
+        assert [tensor() for tensor in tensors] == [None]
+    finally:
+        gc.enable()
 
 
 def test_nothing_is_left_when_the_tracker_still_draws(data: Path, monkeypatch: pytest.MonkeyPatch) -> None:

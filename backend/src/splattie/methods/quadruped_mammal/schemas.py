@@ -17,17 +17,9 @@ from jaxtyping import Float, jaxtyped
 from pydantic import ConfigDict
 from pydantic.dataclasses import dataclass
 
-from splattie.methods.base import UnsuitablePhotoError
 from splattie.types import CamelModel
 
 _ARRAY_CONFIG = ConfigDict(arbitrary_types_allowed=True, frozen=True)
-
-
-class NotAQuadrupedMammalError(UnsuitablePhotoError):
-    """The input isn't a recognizable quadruped mammal (SuperAnimal/SMAL gate failed).
-
-    Raised instead of silently shipping a garbage rig — the category has no fallback path.
-    """
 
 
 @dataclass(config=_ARRAY_CONFIG, kw_only=True)

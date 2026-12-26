@@ -17,12 +17,12 @@ from jaxtyping import Float, jaxtyped
 from pytorch3d.loss import chamfer_distance
 from pytorch3d.transforms import matrix_to_axis_angle
 
+from splattie.methods.base import UnsuitablePhotoError
 from splattie.methods.quadruped_mammal.gaussians import GaussianSplat
 from splattie.methods.quadruped_mammal.keypoints import DEVICE, sample_points
 from splattie.methods.quadruped_mammal.schemas import (
     FitDiagnostics,
     Keypoints3D,
-    NotAQuadrupedMammalError,
     QuadrupedFit,
 )
 from splattie.methods.quadruped_mammal.smal import SMAL
@@ -116,8 +116,8 @@ def _initial_alignment(
         scale0, rot0, _, residual = _umeyama(src, dst)
         candidates.append((residual, swap, joints, scale0, rot0))
     if not candidates:
-        msg = f"Splattie found no four-legged mammal in this photo, only {len(lookup)} reliable keypoints."
-        raise NotAQuadrupedMammalError(msg)
+        msg = "Splattie found no four-legged mammal in this photo. The whole animal should be visible, with its legs."
+        raise UnsuitablePhotoError(msg)
     return min(candidates, key=lambda item: item[0])
 
 
