@@ -29,15 +29,12 @@ import splattie.methods.quadruped_mammal.method as quadruped_method
 from splattie.api.app import create_app
 from splattie.methods.gnm_bound.method import DEFAULT_WORKSPACE_ENV
 from splattie.storage import local
+from splattie.types import GenerationResult
 from tests.methods.test_gnm_bound import _write_synthetic_gnm_workspace
 
+pytestmark = pytest.mark.usefixtures("data")
+
 Stage = Callable[[Path], None]
-
-
-@pytest.fixture(autouse=True)
-def data(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    monkeypatch.chdir(tmp_path)
-    return tmp_path / "data"
 
 
 def _files(folder: Path) -> list[str]:
@@ -231,13 +228,13 @@ def test_nothing_is_left_when_face_tracking_fails(data: Path, tmp_path: Path, mo
 def test_nothing_is_left_when_the_tracker_still_draws(data: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """The FLAME tracker draws the face in a thread of its own, which goes on after a failure."""
 
-    def draw(folder: Path) -> None:
+    def log_media(folder: Path) -> None:
         time.sleep(0.2)
         folder.mkdir(parents=True, exist_ok=True)
         (folder / "face.jpg").write_bytes(b"face")
 
     def fail(_method: object, _image: object, _model_id: str, folder: Path) -> None:
-        threading.Thread(target=draw, args=(folder / "tracking",)).start()
+        threading.Thread(target=log_media, args=(folder / "tracking",)).start()
         msg = "out of GPU memory"
         raise RuntimeError(msg)
 
@@ -246,6 +243,25 @@ def test_nothing_is_left_when_the_tracker_still_draws(data: Path, monkeypatch: p
         lam_method.LAMMethod().generate(np.zeros((8, 8, 3), dtype=np.uint8), np.ones((8, 8), dtype=np.bool_))
     time.sleep(0.4)
     assert _files(data) == []
+
+
+def test_a_head_does_not_wait_for_the_threads_of_the_server(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The server may start a thread while it generates, and that thread may live as long as the server."""
+    server_stops = threading.Event()
+
+    def make(_method: object, _image: object, model_id: str, folder: Path) -> GenerationResult:
+        threading.Thread(target=server_stops.wait, args=(5,)).start()
+        (folder / f"{model_id}.splattie").write_bytes(b"bundle")
+        return GenerationResult(
+            model_id=model_id, splattie_url="", splattie_size_bytes=6, num_gaussians=1, method_id="lam"
+        )
+
+    monkeypatch.setattr(lam_method.LAMMethod, "_generate_with_lam", make)
+    start = time.monotonic()
+    lam_method.LAMMethod().generate(np.zeros((8, 8, 3), dtype=np.uint8), np.ones((8, 8), dtype=np.bool_))
+    waited = time.monotonic() - start
+    server_stops.set()
+    assert waited < 4
 
 
 async def test_progress_stream_cuts_out_the_mask_and_leaves_only_the_bundle(
@@ -301,7 +317,8 @@ def test_start_deletes_the_photo_of_a_killed_generation(data: Path) -> None:
         "    time.sleep(60)\n"
     )
     env = {**os.environ, "PYTHONPATH": os.pathsep.join(sys.path)}
-    with subprocess.Popen([sys.executable, "-c", script], stdout=subprocess.PIPE, text=True, env=env) as other:
+    command = [sys.executable, "-c", script]
+    with subprocess.Popen(command, stdout=subprocess.PIPE, text=True, env=env, cwd=data.parent) as other:
         assert other.stdout is not None
         try:
             assert other.stdout.readline() == "ready\n"

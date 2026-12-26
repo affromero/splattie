@@ -2,13 +2,17 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import time
-from collections.abc import AsyncGenerator
-from typing import Annotated
+from collections.abc import AsyncGenerator, Callable, Mapping
+from concurrent.futures import ThreadPoolExecutor
+from functools import partial
+from typing import Annotated, TypeVar
 
 import numpy as np
 from fastapi import APIRouter, HTTPException, Query, UploadFile
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse, StreamingResponse
 from PIL import Image
 
@@ -18,6 +22,10 @@ from splattie.methods.registry import registry
 from splattie.types import AssetType, ReconstructBackend
 
 router = APIRouter()
+T = TypeVar("T")
+
+# The methods share models, GPU memory and the working directory of the process, so they all run in this one thread.
+_generation_thread = ThreadPoolExecutor(max_workers=1, thread_name_prefix="generation")
 
 # Module-level so FastAPI resolves it via get_type_hints (a `Query(...)` written
 # directly in the signature becomes an unresolvable string under
@@ -40,6 +48,20 @@ def _method_for(asset_type: AssetType, backend: ReconstructBackend | None) -> As
     return method
 
 
+async def _in_generation_thread(work: Callable[[], T]) -> T:
+    """Wait for ``work`` and let the server answer other requests meanwhile."""
+    return await asyncio.get_running_loop().run_in_executor(_generation_thread, work)
+
+
+def _generate(method: AssetGenerationMethod, photo: Image.Image, cutout: Image.Image | None) -> Mapping[str, object]:
+    """Make the asset and describe it. Without a cutout the whole photo counts."""
+    image = np.array(photo)
+    mask = np.ones(image.shape[:2], dtype=np.bool_) if cutout is None else np.array(cutout) > 127
+    start = time.monotonic()
+    result = method.generate(image, mask)
+    return {**result.model_dump(by_alias=True), "inferenceSeconds": round(time.monotonic() - start, 2)}
+
+
 @router.post("/generate")
 async def generate(
     image: UploadFile,
@@ -51,7 +73,8 @@ async def generate(
 
     The query parameters are those of ``/generate-from-upload``.
     """
-    photo, cutout = open_picture(image), open_picture(mask, "L")
+    photo = await run_in_threadpool(open_picture, image)
+    cutout = await run_in_threadpool(open_picture, mask, "L")
     if cutout.size != photo.size:
         raise HTTPException(status_code=400, detail="The mask must have the size of the photo.")
     return StreamingResponse(_generation_stream(photo, cutout, asset_type, backend), media_type="text/event-stream")
@@ -69,43 +92,29 @@ async def generate_from_upload(
     resolves the method behind it. ``?backend=<triposplat|trellis>`` optionally selects the quadruped
     reconstruction backend (ignored by the other categories).
     """
-    img = np.array(open_picture(image))
-    mask = np.ones(img.shape[:2], dtype=np.bool_)
-
-    gen = _method_for(asset_type, backend)
-    gen.load()
-
-    start = time.monotonic()
-    result = gen.generate(img, mask)
-    elapsed = time.monotonic() - start
-
-    return JSONResponse(
-        {**result.model_dump(by_alias=True), "inferenceSeconds": round(elapsed, 2)},
-    )
+    photo = await run_in_threadpool(open_picture, image)
+    method = _method_for(asset_type, backend)
+    await _in_generation_thread(method.load)
+    return JSONResponse(await _in_generation_thread(partial(_generate, method, photo, None)))
 
 
 async def _generation_stream(
-    image: Image.Image,
-    mask: Image.Image,
+    photo: Image.Image,
+    cutout: Image.Image,
     asset_type: AssetType,
     backend: ReconstructBackend | None,
 ) -> AsyncGenerator[str, None]:
     yield _sse("progress", {"stage": "loading_model", "pct": 10})
 
     method = _method_for(asset_type, backend)
-    method.load()
+    await _in_generation_thread(method.load)
 
     yield _sse("progress", {"stage": "generating", "pct": 50})
 
-    start = time.monotonic()
-    result = method.generate(np.array(image), np.array(mask) > 127)
-    elapsed = time.monotonic() - start
+    asset = await _in_generation_thread(partial(_generate, method, photo, cutout))
 
     yield _sse("progress", {"stage": "done", "pct": 100})
-    yield _sse(
-        "complete",
-        {**result.model_dump(by_alias=True), "inferenceSeconds": round(elapsed, 2)},
-    )
+    yield _sse("complete", asset)
 
 
 def _sse(event: str, data: object) -> str:

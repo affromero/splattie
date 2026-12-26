@@ -14,11 +14,11 @@ from splattie.methods.lam.method import LAMMethod
 from splattie.methods.lhm.method import LHMMethod
 from splattie.methods.object.method import ObjectRigMethod
 from splattie.methods.quadruped_mammal.method import QuadrupedMammalMethod
-from splattie.types import AssetType, ReconstructBackend
+from splattie.storage.local import get_storage_path
+from splattie.types import AssetType, GenerationResult, ReconstructBackend
 
 logger = get_logger()
 
-_STORAGE = Path("data/generations")
 _IMAGE_EXTS = frozenset({".jpg", ".jpeg", ".png"})
 
 
@@ -35,15 +35,17 @@ def _method_for(asset_type: AssetType, backend: ReconstructBackend | None = None
     raise NotImplementedError(msg)
 
 
-def _generate_one(method: AssetGenerationMethod, image_path: Path, output_path: Path) -> None:
+def generate_one(method: AssetGenerationMethod, image_path: Path, output_path: Path) -> GenerationResult:
+    """Turn one source image into a bundle at ``output_path``."""
     image = np.array(Image.open(image_path).convert("RGB"))
     mask = np.ones(image.shape[:2], dtype=np.bool_)
     result = method.generate(image, mask)
-    produced = _STORAGE / result.model_id / f"{result.model_id}.splattie"
-    if not produced.exists():
-        msg = f"generation returned {result.model_id}, but {produced} is missing"
+    produced = get_storage_path(result.model_id, f"{result.model_id}.splattie")
+    if produced is None:
+        msg = f"generation returned {result.model_id}, but its bundle is missing"
         raise FileNotFoundError(msg)
     shutil.copy(produced, output_path)
+    return result
 
 
 def generate_splattie_batch(
@@ -77,7 +79,7 @@ def generate_splattie_batch(
             output_path = output_dir / f"{image_path.stem}.splattie"
             logger.info(f"[{index}/{len(image_files)}] {image_path.name}")
             try:
-                _generate_one(method, image_path, output_path)
+                generate_one(method, image_path, output_path)
                 logger.info(f"  OK -> {output_path} ({output_path.stat().st_size // 1024} KB)")
             except Exception as exc:
                 logger.error(f"  FAILED {image_path.stem}: {exc}")  # noqa: TRY400 - keep batch going

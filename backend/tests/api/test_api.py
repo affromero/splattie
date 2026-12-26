@@ -41,9 +41,8 @@ async def test_health(client: AsyncClient) -> None:
 
 
 @pytest.fixture
-def storage(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    """Run in a data folder with one finished bundle, photos beside it as older versions left them, and a private file."""
-    monkeypatch.chdir(tmp_path)
+def storage(data: Path) -> Path:
+    """Fill the data folder with one finished bundle, photos beside it as older versions left them, and private files."""
     for name, content in {
         "generations/m1/m1.splattie": "bundle",
         "generations/m1/input.png": "private photo",
@@ -53,10 +52,10 @@ def storage(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
         "stats.db": "private",
         "...splattie": "private",
     }.items():
-        path = tmp_path / "data" / name
+        path = data / name
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(content)
-    return tmp_path
+    return data
 
 
 @pytest.mark.usefixtures("storage")
@@ -91,9 +90,9 @@ async def test_storage_answers_404_for_everything_else(client: AsyncClient, path
 
 @pytest.mark.parametrize("target", ["stats.db", "generations-old"])
 async def test_storage_never_follows_a_link_out_of_its_folder(client: AsyncClient, storage: Path, target: str) -> None:
-    (storage / "data" / target).write_text("private")
-    (storage / "data/generations/m2").mkdir()
-    (storage / "data/generations/m2/m2.splattie").symlink_to(storage / "data" / target)
+    (storage / target).write_text("private")
+    (storage / "generations/m2").mkdir()
+    (storage / "generations/m2/m2.splattie").symlink_to(storage / target)
     assert (await client.get("/storage/m2/m2.splattie")).status_code == 404
 
 

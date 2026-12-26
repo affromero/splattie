@@ -17,7 +17,7 @@ router = APIRouter()
 
 
 @router.post("/segment")
-async def segment(image: UploadFile) -> SegmentationResult:
+def segment(image: UploadFile) -> SegmentationResult:
     """Segment the head from an uploaded photo. Both pictures travel in the answer, so the server keeps nothing."""
     photo = np.array(open_picture(image))
     mask = segment_head(photo)

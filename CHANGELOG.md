@@ -5,6 +5,7 @@
 ### Fixed
 - A self-hosted copy deletes each photo as soon as its generation ends, as `/create` promised. Until now it kept every uploaded photo and the working files, and `/storage` gave the photo to everyone who knew the link of the asset.
 - A file that is no picture answers 400 instead of 500.
+- The backend answers other requests while it generates. Until now health checks, downloads and page counts waited until the asset was finished.
 - The self-host steps put `.env.local` into `apps/web`, where `npm run dev` reads it.
 
 ### Changed

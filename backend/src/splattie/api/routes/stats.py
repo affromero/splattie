@@ -18,6 +18,7 @@ from pydantic import ConfigDict, Field, TypeAdapter, ValidationError
 from pydantic.dataclasses import dataclass
 
 from splattie.stats.store import StatsStore
+from splattie.storage.local import START_DIR
 
 router = APIRouter()
 
@@ -28,7 +29,7 @@ def get_store() -> StatsStore:
     """Lazily build the process-wide stats store from STATS_DB_PATH."""
     global _store
     if _store is None:
-        _store = StatsStore(os.environ.get("STATS_DB_PATH", "data/stats.db"))
+        _store = StatsStore(str(START_DIR / os.environ.get("STATS_DB_PATH", "data/stats.db")))
     return _store
 
 

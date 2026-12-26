@@ -56,14 +56,16 @@ def _chdir(path: Path) -> Iterator[None]:
 
 
 @contextlib.contextmanager
-def _threads_finished() -> Iterator[None]:
-    """Wait for the threads that the block starts. The FLAME tracker draws the face in one and never joins it."""
-    before = set(threading.enumerate())
+def _drawings_finished() -> Iterator[None]:
+    """Wait until the FLAME tracker has drawn the face. It does so in threads of its own and never joins them.
+
+    Python names them after the drawing function. The server has other threads, and some of those never end.
+    """
     try:
         yield
     finally:
-        for thread in set(threading.enumerate()) - before:
-            if not thread.daemon:
+        for thread in threading.enumerate():
+            if thread.name.endswith("(log_media)"):
                 thread.join()
 
 
@@ -208,7 +210,7 @@ class LAMMethod:
         mask: Bool[npt.NDArray[np.bool_], "h w"],
     ) -> GenerationResult:
         # No fallback: inference failure propagates as a 500 (no-fallback rule).
-        with generation_folder() as (model_id, output_dir), _threads_finished():
+        with generation_folder() as (model_id, output_dir), _drawings_finished():
             return self._generate_with_lam(image, model_id, output_dir)
 
     @jaxtyped(typechecker=beartype)

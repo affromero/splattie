@@ -200,6 +200,7 @@ def test_object_generate_propagates_runtime_failure(monkeypatch: pytest.MonkeyPa
         method.generate(image, mask)
 
 
+@pytest.mark.usefixtures("data")
 def test_object_generate_binds_against_puppeteer_input_mesh(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
@@ -299,7 +300,6 @@ def test_object_generate_binds_against_puppeteer_input_mesh(
     monkeypatch.setattr(object_method, "rig_object_mesh_with_puppeteer", _fake_rig_object_mesh_with_puppeteer)
     monkeypatch.setattr(object_method, "bind_rigged_splat", _fake_bind_rigged_splat)
     monkeypatch.setattr(object_method, "build_object_splattie", _fake_build_object_splattie)
-    monkeypatch.chdir(tmp_path)
     monkeypatch.setattr(ObjectRigMethod, "load", _fake_load)
     monkeypatch.setattr(local.uuid, "uuid4", lambda: SimpleNamespace(hex=model_id))
 
@@ -343,6 +343,7 @@ def test_quadruped_generate_propagates_load_failure(monkeypatch: pytest.MonkeyPa
         )
 
 
+@pytest.mark.usefixtures("data")
 @pytest.mark.parametrize("backend_choice", [None, ReconstructBackend.trellis])
 def test_quadruped_generate_produces_bundle(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, backend_choice: ReconstructBackend | None
@@ -420,7 +421,6 @@ def test_quadruped_generate_produces_bundle(
     bind_module.bind_and_bundle = _fake_bind_and_bundle
     for module in (smal_module, keypoints_module, fit_module, bind_module):
         monkeypatch.setitem(sys.modules, module.__name__, module)
-    monkeypatch.chdir(tmp_path)
     monkeypatch.setattr(quadruped_method.runtime, "require_quadruped_runtime", Mock(return_value=None))
     monkeypatch.setattr(local.uuid, "uuid4", Mock(return_value=SimpleNamespace(hex=model_id)))
 
