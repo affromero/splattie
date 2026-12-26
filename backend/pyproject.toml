@@ -30,7 +30,7 @@ dependencies = [
 ]
 name = "splattie"
 requires-python = ">=3.11,<3.12"
-version = "0.3.3"
+version = "0.4.0"
 
 [project.optional-dependencies]
 # CPU-only: enough to run the FastAPI server (GPU routes return 503).

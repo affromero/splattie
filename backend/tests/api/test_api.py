@@ -4,12 +4,14 @@ from __future__ import annotations
 
 import base64
 import io
+import tomllib
 from pathlib import Path
 
 import pytest
 from httpx import AsyncClient
 from PIL import Image
 
+from splattie.api.app import create_app
 from tests.gpu import GPU_TEST_SKIP_REASON, gpu_tests_enabled
 
 # A committed demo portrait — LAM's FLAME tracking needs a real face.
@@ -38,6 +40,11 @@ async def test_health(client: AsyncClient) -> None:
     assert isinstance(data["gpu"], dict)
     assert "available" in data["gpu"]
     assert "modelLoaded" in data["gpu"]
+
+
+def test_api_reports_the_released_version() -> None:
+    project = tomllib.loads((Path(__file__).resolve().parents[2] / "pyproject.toml").read_text())["project"]
+    assert create_app().openapi()["info"]["version"] == project["version"]
 
 
 @pytest.fixture
