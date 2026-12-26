@@ -51,7 +51,7 @@ The [advisory](https://github.com/affromero/splattie/security/advisories/GHSA-p2
 - Step 1: save the log of the old container. Then stop the old copy with the compose file and the settings that you used before, for example `docker compose -f docker-compose.gpu.yml down`. Do not add `-v`, because it deletes your assets.
 - Step 2: `git stash pop` cannot bring back your changes to a compose file, because the file moved. Leave it out. `git stash show -p` prints the changes, so you can enter them in `deploy/docker-compose.gpu.yml` by hand.
 - Step 3: 0.1 had no settings. The new version does not start without `ADMIN_PASSWORD`, `SESSION_SECRET` and `ADMIN_API_TOKEN`.
-- Step 4: if your settings are in a file `.env` in the root folder, Docker Compose no longer finds it there. Name the file: `docker compose --env-file .env -f deploy/docker-compose.gpu.yml up -d --build`
+- Step 4: from 0.1, use `deploy/docker-compose.gpu.yml`, whichever compose file you had, because the other ones now start a backend without a GPU. If your settings are in a file `.env` in the root folder, Docker Compose no longer finds it there. Name the file: `docker compose --env-file .env -f deploy/docker-compose.gpu.yml up -d --build`
 - Steps 5 and 6: the new copy starts with a new volume. The old assets, photos and statistics stay in the old one, so links to your old assets answer 404. Delete the old photos and statistics, then copy the assets:
 
   ```bash
