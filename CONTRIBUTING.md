@@ -4,7 +4,7 @@ Thanks for your interest! Splattie has three main pieces:
 
 - `apps/web/` - Next.js landing page + editor at [splattie.app](https://splattie.app)
 - `packages/splattie-widget/` - the `<splattie-widget>` web component (published as [@afromero/splattie-widget](https://www.npmjs.com/package/@afromero/splattie-widget))
-- `backend/` - FastAPI GPU service and batch command that make `.splattie` files with GNM, LAM, LHM, TRELLIS, TripoSplat and Puppeteer
+- `backend/` - FastAPI GPU service and batch command that make `.splattie` files with LAM, LHM, TRELLIS, TripoSplat and Puppeteer
 
 ## Quick start
 
@@ -51,10 +51,10 @@ If the change touches the `.splattie` format, update [`FORMAT.md`](packages/spla
 
 ## Adding a new head generation method
 
-The API makes heads with `GNMBoundHeadMethod`, the batch command with `LAMMethod`. To add another method (e.g. DreamGaussian, InstantSplat):
+The API and the batch command make heads with `LAMMethod`. To add another method (e.g. DreamGaussian, InstantSplat):
 
 1. Implement it under `backend/src/splattie/methods/<your-method>/`
-2. Register it with `@registry.register_variant` (mirror `backend/src/splattie/methods/lam/method.py`) and add the class to `_REGISTERED_METHOD_CLASSES` in `backend/src/splattie/api/app.py`
+2. Register it with `@registry.register_variant` (mirror `backend/src/splattie/methods/gnm_bound/method.py`) and add the class to `_REGISTERED_METHOD_CLASSES` in `backend/src/splattie/api/app.py`
 3. Choose where it runs. The batch command takes the method that `_method_for` in `backend/src/splattie/cli/batch.py` returns. The API takes the head method with `@registry.register`, so swap the two decorators to make yours the default
 4. Make sure your generator emits a valid `manifest.json` (see `FORMAT.md`)
 5. Open a PR with a sample `.splattie` and a brief description

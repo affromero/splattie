@@ -9,7 +9,7 @@
 | Frontend | Next.js 16 App Router, TypeScript strict, CSS Modules |
 | 3D Rendering | Spark + Three.js in the splattie widget, WebGL |
 | Backend (GPU) | Python 3.11, FastAPI, uv + pyproject.toml |
-| Asset Generation | One ready-made GNM head (API), LAM (SIGGRAPH 2025) heads from a photo (batch CLI), LHM/SMPL-X bodies, TRELLIS + Puppeteer objects, and TripoSplat or TRELLIS + SuperAnimal-anchored SMAL quadruped-mammals. Swappable via AssetGenerationMethod protocol (`asset_type`: head/body/object/quadruped_mammal) |
+| Asset Generation | LAM (SIGGRAPH 2025) heads, LHM/SMPL-X bodies, TRELLIS + Puppeteer objects, and TripoSplat or TRELLIS + SuperAnimal-anchored SMAL quadruped-mammals. `splattie bundle-gnm-head` packs trained GNM heads. Swappable via AssetGenerationMethod protocol (`asset_type`: head/body/object/quadruped_mammal) |
 | Animation | Expression basis and joint rotation in the splattie widget (client-side, 60fps) |
 | Face Detection | readPixels after WebGL render (pixel-perfect) |
 | Compression | @playcanvas/splat-transform (PLY → SPZ) |

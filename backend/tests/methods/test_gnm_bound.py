@@ -133,15 +133,13 @@ def _write_synthetic_gnm_workspace(workspace: Path) -> tuple[Path, Path]:
     return mesh_pkg, ckpt
 
 
-def test_gnm_bound_implements_protocol_and_is_default_head_method() -> None:
+def test_gnm_bound_is_listed_but_makes_no_heads_from_photos() -> None:
     method = GNMBoundHeadMethod()
     assert isinstance(method, AssetGenerationMethod)
     assert method.info.id == "gnm-bound-3dgs"
     assert method.info.asset_type is AssetType.head
     assert registry.get("gnm-bound-3dgs").info.id == "gnm-bound-3dgs"
-    assert registry.for_asset_type(AssetType.head).info.id == "gnm-bound-3dgs"
-    assert registry.default_method_id == "gnm-bound-3dgs"
-    assert registry.get("lam").info.id == "lam"
+    assert registry.for_asset_type(AssetType.head).info.id == "lam"
 
 
 def test_gnm_bound_generate_raises_when_workspace_unconfigured(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -151,6 +149,18 @@ def test_gnm_bound_generate_raises_when_workspace_unconfigured(monkeypatch: pyte
     mask = np.ones((64, 64), dtype=np.bool_)
     with pytest.raises(RuntimeError, match=DEFAULT_WORKSPACE_ENV):
         method.generate(image, mask)
+
+
+def test_gnm_bound_generate_keeps_only_the_bundle(data: Path, tmp_path: Path) -> None:
+    workspace = tmp_path / "workspace"
+    workspace.mkdir()
+    _write_synthetic_gnm_workspace(workspace)
+    result = GNMBoundHeadMethod(workspace).generate(
+        np.zeros((64, 64, 3), dtype=np.uint8), np.ones((64, 64), dtype=np.bool_)
+    )
+    bundle = f"{result.model_id}.splattie"
+    assert result.num_gaussians > 0
+    assert [path.name for path in (data / "generations").rglob("*") if path.is_file()] == [bundle]
 
 
 def test_eval_bound_gaussians_tracks_mesh_translation_exactly() -> None:
