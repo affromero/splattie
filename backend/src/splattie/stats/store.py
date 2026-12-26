@@ -14,6 +14,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import secrets
 import sqlite3
 import time
 from collections.abc import Mapping, MutableMapping
@@ -35,6 +36,7 @@ _BOT_MARKERS = (
     "uptime",
 )
 _MOBILE_MARKERS = ("mobi", "android", "iphone", "ipad", "ipod")
+_RANDOM_SALT = secrets.token_hex(32)
 
 
 def classify_device(user_agent: str) -> str:
@@ -59,9 +61,13 @@ def referrer_host(referrer: str | None) -> str:
 
 
 def visitor_hash(ip: str, user_agent: str, ts: int) -> str:
-    """Daily-rotating, salted, one-way visitor identifier."""
+    """Daily-rotating, salted, one-way visitor identifier.
+
+    There are few enough IP addresses to try them all, so only a secret salt keeps the hash one-way. Without
+    ``STATS_SALT`` each start of the server draws a random one and counts the visitors of that day again.
+    """
     day = time.strftime("%Y-%m-%d", time.gmtime(ts))
-    salt = os.environ.get("STATS_SALT", "")
+    salt = os.environ.get("STATS_SALT") or _RANDOM_SALT
     raw = f"{salt}|{day}|{ip}|{user_agent}".encode()
     return hashlib.sha256(raw).hexdigest()[:16]
 

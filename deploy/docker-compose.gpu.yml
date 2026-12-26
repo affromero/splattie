@@ -44,6 +44,7 @@ services:
             - NVIDIA_VISIBLE_DEVICES=all
             - NVIDIA_DRIVER_CAPABILITIES=compute,utility
             - ADMIN_API_TOKEN=${ADMIN_API_TOKEN:?provide ADMIN_API_TOKEN via Infisical or .env}
+      # Optional salt for the anonymous daily visitor hash. Without it a restart counts that day's visitors again.
             - STATS_SALT=${STATS_SALT:-}
         volumes:
             - gpu-backend-data:/app/backend/data

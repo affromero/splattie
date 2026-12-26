@@ -58,7 +58,7 @@ services:
         environment:
       # Must match the web service's ADMIN_API_TOKEN (guards GET /admin/stats).
             - ADMIN_API_TOKEN=${ADMIN_API_TOKEN:?provide ADMIN_API_TOKEN via Infisical or .env}
-      # Optional salt for the anonymized daily visitor hash.
+      # Optional salt for the anonymous daily visitor hash. Without it a restart counts that day's visitors again.
             - STATS_SALT=${STATS_SALT:-}
         volumes:
             - backend-data:/app/backend/data
