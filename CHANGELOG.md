@@ -1,6 +1,6 @@
 # Changelog
 
-## [0.4.0] - 2026-12-26
+## [0.4.0] - 2026-12-27
 
 ### Security
 - Everyone who had the link of a finished asset could also download the uploaded photo from `/storage`, because both addresses contain the same id. The photos also stayed on disk, although `/create` said that they are deleted. Each generation now works in a private folder that is never served and is deleted when the generation ends. If the server is killed first, the next start or generation deletes it, unless another generation is still running.
