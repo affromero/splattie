@@ -1,41 +1,127 @@
 # Changelog
 
-## [Unreleased]
+## [0.4.0] - 2026-12-27
 
-### Fixed
-- A self-hosted copy deletes each photo as soon as its generation ends, as `/create` promised. Until now it kept every uploaded photo and the working files, and `/storage` gave the photo to everyone who knew the link of the asset.
-- A file that is no picture answers 400 instead of 500.
-- The backend answers other requests while it generates. Until now health checks, downloads and page counts waited until the asset was finished.
-- When a generation fails, `/create` says why. A photo that a method cannot use answers 422 with the reason, for example that it shows no face, several people or no four-legged mammal. Everything else answers 500 and points to the log of the server. Until now the page only said "Failed to fetch". `/generate` ends its stream with the event `error`.
-- Photos from phones arrive upright, on `/create`, in `generate-splattie-batch` and in the demo commands. Phones store many photos sideways and note the rotation in the EXIF data, which was ignored.
-- 16-bit gray pictures keep their tones. Until now they turned almost white.
-- Without `STATS_SALT` the visitor hashes in the statistics use a random salt. Until now they had none, so anyone with the database could find the IP address behind a hash by trying all of them. A restart counts the visitors of that day again. To avoid that, set `STATS_SALT` in `backend/.env`, or with Docker in the environment of `docker compose`.
-- The `splattie` commands start without PyTorch. Until now even `add-manifest`, which stamps older assets, needed the GPU packages.
-- The self-host steps put `.env.local` into `apps/web`, where `npm run dev` reads it.
+### Security
+- Everyone who had the link of a finished asset could also download the uploaded photo from `/storage`, because both addresses contain the same id. The photos also stayed on disk, although `/create` said that they are deleted. Each generation now works in a private folder that is never served and is deleted when the generation ends. If the server is killed first, the next start or generation deletes it, unless another generation is still running.
+- From 0.2.0 on, `/storage/..%2fstats.db` returned the database with the visitor statistics. It lists the ids of the assets that people made or opened in the web app, so strangers could find the photos without a link. `/storage` now returns finished `.splattie` files only.
+- `/generate` opened any picture on the server when it got its path, and `/storage` then served a copy of it. It now takes uploaded files only.
 
-### Changed
-- `/storage` serves finished `.splattie` files only.
-- `/segment` returns the mask and the preview inside its answer, as `data:` URLs, and writes nothing.
-- `/generate` takes the photo and its mask as form files (`image`, `mask`), with `assetType` and `backend` in the query like `/generate-from-upload`. It no longer reads `/storage` links.
-- `/create` answers 404 on a build without `NEXT_PUBLIC_SELF_HOST=true`, because that build cannot generate anything.
+The [advisory](https://github.com/affromero/splattie/security/advisories/GHSA-p2gq-wh5x-mqx7) says how to test your copy and how to see whether somebody used these holes.
 
 ### Upgrading
-- Photos and working files from older versions are no longer served, but they stay on your disk. To delete them and keep the finished assets (`.splattie`, and `.zip` from 0.1), run this in the `backend` folder, or in `/app/backend` of the backend container. If one of the two folders does not exist, `find` says so and still cleans the other.
+- The generation pipelines last ran on a GPU on August 28, 2026, before many packages changed. If a generation fails after the update, please open an issue. Before you go back to your old version, read "If you cannot update" in the advisory.
+- The `find` commands below delete every file in `data/uploads` and `data/generations` except the finished assets, also files that you put there yourself. Run them while no generation is running.
+
+**With Docker**, in the root folder of the repository. If your compose files are still in this folder (versions before 0.3.1), read the next part first, because it changes these steps. The commands are for `deploy/docker-compose.gpu.yml`. If you use another compose file, name it in step 4 and write `deploy-backend-1` instead of `deploy-gpu-backend-1`.
+
+1. If strangers could reach your backend, save its log, because Docker deletes it together with the old container. With the compose files, everyone in your network can reach the backend. So can the internet if the computer has a public address, as rented servers do, or if your router forwards port 8000.
+
+   ```bash
+   docker logs -t deploy-gpu-backend-1 > backend.log 2>&1
+   ```
+
+   If `backend.log` only says `No such container`, take the name from `docker ps -a`.
+2. Get the new version:
+
+   ```bash
+   git checkout -- package-lock.json
+   git fetch --tags
+   git checkout v0.4.0
+   git submodule update --init --recursive packages/splattie-widget backend/vendor/LAM backend/vendor/LHM backend/vendor/TRELLIS backend/vendor/TripoSplat backend/vendor/Puppeteer
+   git describe --tags
+   ```
+
+   The first command undoes a change that `npm install` makes in older versions. The last one must print `v0.4.0`. If it prints an older version, you still have the old code, and `git checkout` names the files that stand in its way.
+
+   If you changed a compose file, run `git stash` after the first command and `git stash pop` after the last one. If `git stash pop` reports a conflict, open the file. Between the marks, keep each setting once, with your own value, and keep the new line `NEXT_PUBLIC_SITE_URL`. Then delete the lines that start with `<<<<<<<`, `=======` and `>>>>>>>`, and run `git add` on the file. If you committed your change to a branch, run `git merge v0.4.0` on that branch instead of `git checkout v0.4.0`. The last command then prints a name that starts with `v0.4.0-`.
+3. Add `NEXT_PUBLIC_SITE_URL` where you set `ADMIN_PASSWORD`, for example in front of `docker compose` or in `deploy/.env`. It holds the address of your web app, such as `http://192.168.1.20:4001`. Without it, pages, `robots.txt` and the sitemap give `http://localhost:4001`. Change `ADMIN_PASSWORD`, `SESSION_SECRET` and `ADMIN_API_TOKEN` if they still have the value `change-me` from the README.
+4. Build and start with these settings: `docker compose -f deploy/docker-compose.gpu.yml up -d --build`. Then run the test from the advisory. It must print 422.
+5. Delete the old photos:
+
+   ```bash
+   docker exec deploy-gpu-backend-1 find -H data/uploads data/generations -type f ! -name '*.splattie' ! -name '*.zip' -delete
+   ```
+
+   If you ever used Docker with a version before 0.3.1, delete the photos in the old volume too. The next part has the command.
+6. Replace the visitor ids in the old statistics, see below.
+
+**From a version before 0.3.1 with Docker.** The compose files were in the root folder then, so Docker used other names: usually `splattie-gpu-backend-1` for the container and `splattie_gpu-backend-data` for the volume with the files, on 0.1 `splattie-backend-1` and `splattie_backend-data`. `docker ps -a` and `docker volume ls` show yours. Follow the steps above with these changes:
+
+- Step 1: save the log of the old container. Then stop the old copy with the compose file and the settings that you used before, for example `docker compose -f docker-compose.gpu.yml down`. Do not add `-v`, because it deletes your assets.
+- Step 2: `git stash pop` cannot bring back your changes to a compose file, because the file moved. Leave it out. `git stash show -p` prints the changes, so you can enter them in `deploy/docker-compose.gpu.yml` by hand.
+- Step 3: 0.1 had no settings. The new version does not start without `ADMIN_PASSWORD`, `SESSION_SECRET` and `ADMIN_API_TOKEN`.
+- Step 4: from 0.1, use `deploy/docker-compose.gpu.yml`, whichever compose file you had, because the other ones now start a backend without a GPU. If your settings are in a file `.env` in the root folder, Docker Compose no longer finds it there. Name the file: `docker compose --env-file .env -f deploy/docker-compose.gpu.yml up -d --build`
+- Steps 5 and 6: the new copy starts with a new volume. The old assets, photos and statistics stay in the old one, so links to your old assets answer 404. Delete the old photos and statistics, then copy the assets:
 
   ```bash
-  find -H data/uploads data/generations -type f ! -name '*.splattie' ! -name '*.zip' -delete
+  docker run --rm -v splattie_gpu-backend-data:/old deploy-gpu-backend find -H /old/uploads /old/generations /old/stats.db -type f ! -name '*.splattie' ! -name '*.zip' -delete
+  docker run --rm -v splattie_gpu-backend-data:/old -v deploy_gpu-backend-data:/new deploy-gpu-backend cp -a /old/generations /new/
   ```
-- Statistics from older versions keep their visitor hashes. If the backend had no `STATS_SALT` in `backend/.env` or in its environment, run this in the same folder to replace them. The counts stay the same. A salt in `.env.local` had no effect.
 
-  ```bash
-  python3 -c "
-  import sqlite3
-  db = sqlite3.connect('data/stats.db')
-  db.execute('UPDATE events SET visitor = first FROM (SELECT visitor AS old, min(id) AS first FROM events GROUP BY visitor) WHERE visitor = old')
-  db.commit()
-  db.execute('VACUUM')
-  "
-  ```
+  If `find` reports `/old/generations` as missing, your volume has another name and nothing was deleted. On 0.1 it always reports `/old/stats.db`, because 0.1 had no statistics.
+
+**Without Docker:**
+
+1. If strangers could reach your backend, copy its log from the terminal. Then stop the backend and the web app.
+2. Get the new version with the commands above, then run `npm install` in the root folder. The web app needs Node 20.9 or later.
+3. Run `bash scripts/setup-gpu.sh` in `backend`. It needs a Linux with glibc 2.35 or later, such as Ubuntu 22.04.
+4. If your `.env.local` is in the root folder and `apps/web` has none, move it there. If both exist, keep the one in `apps/web`, because only that one was in use. Set `NEXT_PUBLIC_SELF_HOST=true` in it, otherwise `/create` answers 404. Set `NEXT_PUBLIC_SITE_URL` to the address of your web app. Otherwise `npm run dev` works only at `http://localhost:4001`, and pages, `robots.txt` and the sitemap give `https://splattie.app`. Change `ADMIN_PASSWORD` if it still has the value from the example.
+5. Start both again as before. Then run the test from the advisory. It must print 422.
+6. Delete the old photos. In `backend`, run `find -H data/uploads data/generations -type f ! -name '*.splattie' ! -name '*.zip' -delete`.
+7. Replace the visitor ids in the old statistics, see below.
+
+**The old statistics** hold visitor ids that can be traced back to IP addresses, unless the backend ran with a `STATS_SALT`. A salt in `.env.local` had no effect, and with Docker neither had one in `backend/.env`. This replaces the ids and keeps the counts. Run it in `backend`. With Docker, put `docker exec deploy-gpu-backend-1` in front of it. If it says `no such table: events`, there are no statistics.
+
+```bash
+python3 -c "
+import sqlite3
+db = sqlite3.connect('data/stats.db')
+db.execute('UPDATE events SET visitor = first FROM (SELECT visitor AS old, min(id) AS first FROM events GROUP BY visitor) WHERE visitor = old')
+db.commit()
+db.execute('VACUUM')
+"
+```
+
+**Older assets.** Assets made with 0.3.3 keep working. Older `.splattie` files open only after `splattie add-manifest` has written the new format version into them, as before. Run it in `backend` once for each of them, with `head`, `body`, `object` or `quadruped_mammal` as the type. With Docker, write `docker exec deploy-gpu-backend-1` instead of `uv run`.
+
+```bash
+uv run splattie add-manifest --splatties-dir data/generations/<id> --thumbs-dir data/generations/<id> --asset-type head
+```
+
+If strangers could reach your backend, they may know the ids of your assets. The advisory says what to do then.
+
+### Changed
+- `/create` answers 404 unless the web app is built with `NEXT_PUBLIC_SELF_HOST=true`, which `deploy/docker-compose.gpu.yml` does.
+- `/storage` answers 404 for `.zip` files from 0.1 and for `.ply`, mask and picture files. Old links to them stop working.
+- `/segment` returns the mask and the preview inside its answer, as `data:` URLs, and stores nothing.
+- `/generate` takes the photo and its mask as form files (`image`, `mask`), with `assetType` and `backend` in the query like `/generate-from-upload`. It no longer takes JSON with `image_url` and `mask_url`, and no longer reports the stage `loading_image`.
+- `deploy/Caddyfile` answers 404 for `/generate`, `/generate-from-upload` and `/segment`, because splattie.app has no GPU. In front of a GPU backend, take `/generate-from-upload` out of that rule. The API has no login, so everyone who reaches the proxy can then use your GPU.
+- The backend runs on Python 3.11 only, on Linux or macOS. `requirements_cpu.txt` and `requirements_gpu.txt` are gone. In `backend`, install with `uv sync --extra cpu` (no GPU) or `bash scripts/setup-gpu.sh` (GPU).
+- Many Python packages have newer versions, but PyTorch stays at 2.3.0, NumPy at 1.26.4 and SciPy at 1.11.4. PyTorch, Transformers, Diffusers, Accelerate, flash-attention and PyTables now come from patched builds under github.com/affromero.
+- Heads and bodies stop with an error when a required model file is missing or a checked file differs from the pinned version.
+- Pages under `/view/` tell search engines not to list them.
+- The old viewer at `/demo/viewer.html` is gone. It opened only the `.zip` files from 0.1, so nothing in the web app opens them now.
+
+### Added
+- `splattie downsample` shrinks a finished head for slow connections. From a head made with `bundle-gnm-head` it also drops the file `expression_basis.bin`, unless you add `--keep-expression-basis`.
+- `splattie bundle-gnm-head` makes a `.splattie` from a calibrated GNM head. This repository has no code that makes such a head. `/models` and `/health` list the method as `gnm-bound-3dgs`, but no request can choose it. Neither command needs the GPU packages.
+- Container images of the web app and the CPU backend: `ghcr.io/affromero/splattie-web` and `ghcr.io/affromero/splattie-backend`. The tag is the short commit for AMD64 and the full commit with `-arm64` for ARM64. They are built for splattie.app: the web app has no `/create` page and calls `api.splattie.app`. Build your own for a self-hosted copy.
+
+### Fixed
+- `/view/<id>`, where `/create` leads after a generation, opens the asset in the state editor. Since 0.2.0 the page had stayed empty.
+- The editor page of a self-hosted copy no longer reports each visit to splattie.app.
+- The 12 animal demos load again. In 0.3.3 they stayed on "Loading...". If you stamped your own animals with `splattie add-manifest --asset-type quadruped_mammal`, stamp them again.
+- Heads in the web app turn toward the cursor without tearing when a joint does not sit at the origin. The widget on npm does not have this fix yet.
+- The backend answers other requests while it generates. Until now health checks, downloads and page counts waited until the asset was finished.
+- When a generation fails, `/create` says why. A photo that a method cannot use answers 422 with the reason, for example that it shows no face, several people or no four-legged mammal. Any other failure while the asset is made answers 500 and points to the log of the server. Until now the page only said "Failed to fetch". `/generate` ends its stream with the event `error`.
+- Photos from phones arrive upright, on `/create`, in `generate-splattie-batch` and in the demo commands. Phones store many photos sideways and note the rotation in the EXIF data, which was ignored.
+- 16-bit gray pictures keep their tones. Until now they turned almost white.
+- Without `STATS_SALT` the visitor hashes in the statistics use a random salt. Until now they had none, so anyone with the database could find the IP address behind a hash by trying addresses together with common user agents. A restart counts the visitors of that day again. To avoid that, set `STATS_SALT` in `backend/.env`, or with Docker in the environment of `docker compose`.
+- The `splattie` commands start without PyTorch. Until now even `add-manifest`, which stamps older assets, needed the GPU packages.
+- A missing file in `/storage` answers 404 instead of 500. An upload that is not a picture answers 400 instead of 500.
+- `/openapi.json` and `/docs` show the real version. They said 0.1.0 in every release.
+- The self-host steps in the README put `.env.local` into `apps/web`, where `npm run dev` reads it. In the root folder it had no effect.
 
 ## [0.3.3] - 2026-08-14
 
