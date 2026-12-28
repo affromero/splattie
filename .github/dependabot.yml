@@ -40,6 +40,10 @@ updates:
               applies-to: security-updates
               patterns:
                   - '*'
+      # The limits in pyproject.toml are deliberate: torch 2.3.0 with cu121 and
+      # everything that is built for it. The checks never install the GPU part,
+      # so they cannot see it break. Versions move only inside of the limits.
+      versioning-strategy: lockfile-only
     - package-ecosystem: docker
       directories:
           - /apps/web
