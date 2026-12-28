@@ -58,7 +58,7 @@ def test_every_package_from_git_or_an_address_has_one_entry() -> None:
     assert {(package.name, package.version) for package in _from_elsewhere()} == described.items()
 
 
-def test_dependency_metadata_belongs_to_the_locked_sources() -> None:
+def test_locked_sources_are_those_that_the_entries_were_copied_from() -> None:
     """A fork that moves would keep its old requirements, because uv never compares an entry with its package."""
     locked = {package.source for package in _from_elsewhere()}
 
