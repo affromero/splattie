@@ -24,6 +24,9 @@ updates:
             update-types: [version-update:semver-major]
           - dependency-name: typescript
             update-types: [version-update:semver-major]
+    # This job cannot read files of GitHub releases (dependabot/proxy#348). What
+    # our wheels there need stands in tool.uv.dependency-metadata of
+    # pyproject.toml, and a new version of a wheel has to change its entry too.
     - package-ecosystem: uv
       directory: /backend
       schedule:
