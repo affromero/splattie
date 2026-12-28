@@ -1,0 +1,44 @@
+"""The entries under [[tool.uv.dependency-metadata]] describe the packages that uv.lock installs."""
+
+from __future__ import annotations
+
+import tomllib
+from pathlib import Path
+
+_BACKEND = Path(__file__).resolve().parents[2]
+
+# The sources from which the entries were copied: git addresses with their commit, wheels with their hash. The Linux
+# wheel of torch is missing on purpose: it has no entry, uv reads its requirements from the wheel.
+_COPIED_FROM = {
+    "https://github.com/affromero/accelerate.git?rev=5084e3bb086b06e80896a0af1f24dbc227abc961#5084e3bb086b06e80896a0af1f24dbc227abc961",
+    "https://github.com/affromero/diffusers.git?rev=fd7d786285e0b6dadbec12ca7d524d3cfc84cdb6#fd7d786285e0b6dadbec12ca7d524d3cfc84cdb6",
+    "https://github.com/affromero/flash-attention.git?rev=db2807cc1be6040b001c344b0d542d23e45a515e#db2807cc1be6040b001c344b0d542d23e45a515e",
+    "https://github.com/affromero/flash-attention/releases/download/security-2.5.9.post1-1/flash_attn-2.5.9.post1%2Bsecurity.1-cp311-cp311-linux_x86_64.whl#sha256:97625b217797cd912eca287040141af4db00b6698637cac295f2d99b6be58dc7",
+    "https://nvidia-kaolin.s3.us-east-2.amazonaws.com/torch-2.3.0_cu121/kaolin-0.18.0-cp311-cp311-linux_x86_64.whl#sha256:a90c586bd4420ac322730740e01947078c79a40e58ea348a8ca605dae35cb59a",
+    "https://github.com/ShenhanQian/nvdiffrast?branch=backface-culling#22718580f24a313c429ba2c304794c264351f108",
+    "https://github.com/facebookresearch/pytorch3d.git#e73a7e7bfc580d1f9225ad9ff7d2c753c320aabd",
+    "https://github.com/danielgatis/rembg.git?rev=f56c058f39d7d17813e3b9059e77858fb3e14447#f56c058f39d7d17813e3b9059e77858fb3e14447",
+    "https://github.com/camenduru/simple-knn#60f461f4a56b7967e5d8045bf92f8c33f36976d0",
+    "https://github.com/affromero/pytorch.git?rev=1bb7c43f24b73280de6e3734cd3a51d3c35c6216#1bb7c43f24b73280de6e3734cd3a51d3c35c6216",
+    "https://data.pyg.org/whl/torch-2.3.0%2Bcu121/torch_scatter-2.1.2%2Bpt23cu121-cp311-cp311-linux_x86_64.whl#sha256:3d2b08965ce0a7832ca0b27130ff20052d1b7ea6bdb5037350bf8fd37df6d189",
+    "https://github.com/affromero/transformers.git?rev=3a2715cc85233d2477bc509df395f4b8791dc26f#3a2715cc85233d2477bc509df395f4b8791dc26f",
+    "https://github.com/EasternJournalist/utils3d.git?rev=9a4eb15e4021b67b12c460c7057d642626897ec8#9a4eb15e4021b67b12c460c7057d642626897ec8",
+}
+
+
+def test_dependency_metadata_belongs_to_the_locked_sources() -> None:
+    """A fork that moves would keep its old requirements, because uv never compares an entry with its package."""
+    project = tomllib.loads((_BACKEND / "pyproject.toml").read_text())
+    lock = tomllib.loads((_BACKEND / "uv.lock").read_text())
+    described = {(entry["name"], entry["version"]) for entry in project["tool"]["uv"]["dependency-metadata"]}
+    locked = {
+        "#".join([*package["source"].values(), *(wheel["hash"] for wheel in package.get("wheels", []))])
+        for package in lock["package"]
+        if (package["name"], package.get("version")) in described
+    }
+
+    assert locked == _COPIED_FROM, (
+        f"The entries describe {sorted(locked - _COPIED_FROM)} in uv.lock, this test expects "
+        f"{sorted(_COPIED_FROM - locked)}. Copy the version and the requirements of the new source into its entry in "
+        "pyproject.toml, run `uv lock`, and then change the source in this test."
+    )

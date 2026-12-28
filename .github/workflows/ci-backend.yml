@@ -29,7 +29,7 @@ jobs:
 
             - name: Install dependencies
               working-directory: backend
-              run: uv sync --extra cpu
+              run: uv sync --locked --extra cpu
 
             - name: Lint
               working-directory: backend
