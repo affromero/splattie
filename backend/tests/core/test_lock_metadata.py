@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import tomllib
 from pathlib import Path
-from typing import Any
+from typing import NamedTuple
 
 _BACKEND = Path(__file__).resolve().parents[2]
 
@@ -19,6 +19,7 @@ _COPIED_FROM = {
     "https://github.com/facebookresearch/pytorch3d.git#e73a7e7bfc580d1f9225ad9ff7d2c753c320aabd",
     "https://github.com/danielgatis/rembg.git?rev=f56c058f39d7d17813e3b9059e77858fb3e14447#f56c058f39d7d17813e3b9059e77858fb3e14447",
     "https://github.com/camenduru/simple-knn#60f461f4a56b7967e5d8045bf92f8c33f36976d0",
+    "https://github.com/affromero/pytorch.git?rev=1bb7c43f24b73280de6e3734cd3a51d3c35c6216#1bb7c43f24b73280de6e3734cd3a51d3c35c6216",
     "https://github.com/affromero/pytorch/releases/download/security-2.3.0-cu121-1/torch-2.3.0%2Bcu121.security1-cp311-cp311-manylinux_2_35_x86_64.whl#sha256:b9a6cd7c7c532a6c66c4f6ef38516d1516fcf40a772098c84ae029b22e63100c",
     "https://data.pyg.org/whl/torch-2.3.0%2Bcu121/torch_scatter-2.1.2%2Bpt23cu121-cp311-cp311-linux_x86_64.whl#sha256:3d2b08965ce0a7832ca0b27130ff20052d1b7ea6bdb5037350bf8fd37df6d189",
     "https://github.com/affromero/transformers.git?rev=3a2715cc85233d2477bc509df395f4b8791dc26f#3a2715cc85233d2477bc509df395f4b8791dc26f",
@@ -26,26 +27,40 @@ _COPIED_FROM = {
 }
 
 
-def _from_elsewhere() -> list[dict[str, Any]]:
+class _Locked(NamedTuple):
+    """A locked package with the place that it comes from."""
+
+    name: str
+    version: str
+    source: str
+
+
+def _from_elsewhere() -> list[_Locked]:
     """Return the locked packages that come from git or from an address, and from no index."""
     lock = tomllib.loads((_BACKEND / "uv.lock").read_text())
-    return [package for package in lock["package"] if {"git", "url"} & package["source"].keys()]
+    return [
+        _Locked(
+            name=package["name"],
+            version=package["version"],
+            source="#".join([*package["source"].values(), *(wheel["hash"] for wheel in package.get("wheels", []))]),
+        )
+        for package in lock["package"]
+        if {"git", "url"} & package["source"].keys()
+    ]
 
 
-def test_every_package_from_git_or_an_address_has_its_entry() -> None:
-    """Without one uv needs the package itself, and Dependabot cannot load it. Then no update comes at all."""
+def test_every_package_from_git_or_an_address_has_one_entry() -> None:
+    """Else uv loads the package itself to lock another one, and Dependabot cannot do that. Then no update comes."""
     project = tomllib.loads((_BACKEND / "pyproject.toml").read_text())
-    described = {(entry["name"], entry["version"]) for entry in project["tool"]["uv"]["dependency-metadata"]}
+    described = {entry["name"]: entry["version"] for entry in project["tool"]["uv"]["dependency-metadata"]}
 
-    assert {(package["name"], package["version"]) for package in _from_elsewhere()} == described
+    assert len(described) == len(project["tool"]["uv"]["dependency-metadata"]), "uv takes only one entry from git"
+    assert {(package.name, package.version) for package in _from_elsewhere()} == described.items()
 
 
 def test_dependency_metadata_belongs_to_the_locked_sources() -> None:
     """A fork that moves would keep its old requirements, because uv never compares an entry with its package."""
-    locked = {
-        "#".join([*package["source"].values(), *(wheel["hash"] for wheel in package.get("wheels", []))])
-        for package in _from_elsewhere()
-    }
+    locked = {package.source for package in _from_elsewhere()}
 
     assert locked == _COPIED_FROM, (
         f"The entries describe {sorted(locked - _COPIED_FROM)} in uv.lock, this test expects "
