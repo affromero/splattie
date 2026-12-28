@@ -192,8 +192,8 @@ no-build-isolation-package = ["pytorch3d", "nvdiffrast", "simple-knn", "tetgen",
 # packages. When a source below moves to another commit or wheel, copy its
 # version and requirements again from its setup.py, pyproject.toml or wheel
 # METADATA. tests/core/test_lock_metadata.py fails until that is done. Leave out
-# requires-python, because Dependabot overwrites it in uv.lock. uv ignores an
-# extra that is not listed here.
+# requires-python, because Dependabot overwrites it in uv.lock. If a package asks
+# for an extra that is not listed here, uv leaves it out with only a warning.
 [[tool.uv.dependency-metadata]]
 name = "accelerate"
 version = "1.14.0+security.1"
