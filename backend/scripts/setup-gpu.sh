@@ -22,8 +22,10 @@ echo "[2/7] Installing all Python deps via uv sync --extra gpu --extra cuda..."
 # compile against the in-env torch via [tool.uv] no-build-isolation-package +
 # [tool.uv.extra-build-dependencies] + [tool.uv.sources]. A runtime shim in
 # lam/method.py restores the py3.11/numpy names chumpy 0.70 needs when FLAME's
-# flame2023.pkl unpickles.
-uv sync --extra gpu --extra cuda "${uv_sync_flags[@]}"
+# flame2023.pkl unpickles. Up to 0.4.0 the lock also held opencv-python, which
+# shares cv2/ with the headless build. Removing it from an older environment
+# deletes those files, so the headless build is always installed again.
+uv sync --extra gpu --extra cuda --reinstall-package opencv-python-headless "${uv_sync_flags[@]}"
 
 echo "[3/7] Building the FaceBoxes Cython extension (in-repo, not a package)..."
 # build.py must run with the venv's python (the repo's make.sh hardcodes system

@@ -79,7 +79,6 @@ gpu = [
   "open3d",
   "pandas",
   "plyfile",
-  "ptlflow",
   "pymcubes",
   "pymeshlab",
   "pymeshfix",
