@@ -187,13 +187,15 @@ extend-immutable-calls = ["fastapi.Body", "fastapi.Depends", "fastapi.Path", "fa
 # isolated build with its declared tooling, since it does not compile against torch.
 no-build-isolation-package = ["pytorch3d", "nvdiffrast", "simple-knn", "tetgen", "flash-attn"]
 
-# These entries let uv lock without torch, and without the hosts of kaolin and
-# torch-scatter, which Dependabot cannot reach. uv never compares them with the
-# packages. When a source below moves to another commit or wheel, copy its
+# These entries let uv lock without torch, and without the hosts of the wheels
+# below. Dependabot reaches neither those of kaolin and torch-scatter nor the
+# release files on GitHub (dependabot/proxy#348). uv never compares an entry with
+# its package. When a source below moves to another commit or wheel, copy its
 # version and requirements again from its setup.py, pyproject.toml or wheel
-# METADATA. tests/core/test_lock_metadata.py fails until that is done. Leave out
-# requires-python, because Dependabot overwrites it in uv.lock. If a package asks
-# for an extra that is not listed here, uv leaves it out with only a warning.
+# METADATA. tests/core/test_lock_metadata.py reminds of that, and fails if a source
+# has no entry. Leave out requires-python, because Dependabot overwrites it in
+# uv.lock. If a package asks for an extra that is not listed here, uv leaves it out
+# with only a warning.
 [[tool.uv.dependency-metadata]]
 name = "accelerate"
 version = "1.14.0+security.1"
@@ -278,21 +280,36 @@ name = "simple-knn"
 version = "1.0.0"
 requires-dist = []
 
-# Keep the version of the git source here. With the version of the Linux wheel,
-# uv would use this entry for the wheel too and drop the CUDA packages. uv takes
-# only one entry for a package from git, so the wheel cannot have its own.
+# One entry for both sources of torch, because uv takes only one for a package from
+# git, and a wheel needs one with its exact version. The git source calls itself
+# 2.3.0+security.1 and does not need the CUDA packages and triton.
 [[tool.uv.dependency-metadata]]
 name = "torch"
-version = "2.3.0+security.1"
+version = "2.3.0+cu121.security1"
 requires-dist = [
   "filelock",
   "fsspec",
   "jinja2",
   "mkl>=2021.1.1,<=2021.4.0 ; platform_system == 'Windows'",
   "networkx",
+  "nvidia-cublas-cu12==12.1.3.1 ; platform_system == 'Linux' and platform_machine == 'x86_64'",
+  "nvidia-cuda-cupti-cu12==12.1.105 ; platform_system == 'Linux' and platform_machine == 'x86_64'",
+  "nvidia-cuda-nvrtc-cu12==12.1.105 ; platform_system == 'Linux' and platform_machine == 'x86_64'",
+  "nvidia-cuda-runtime-cu12==12.1.105 ; platform_system == 'Linux' and platform_machine == 'x86_64'",
+  "nvidia-cudnn-cu12==8.9.2.26 ; platform_system == 'Linux' and platform_machine == 'x86_64'",
+  "nvidia-cufft-cu12==11.0.2.54 ; platform_system == 'Linux' and platform_machine == 'x86_64'",
+  "nvidia-curand-cu12==10.3.2.106 ; platform_system == 'Linux' and platform_machine == 'x86_64'",
+  "nvidia-cusolver-cu12==11.4.5.107 ; platform_system == 'Linux' and platform_machine == 'x86_64'",
+  "nvidia-cusparse-cu12==12.1.0.106 ; platform_system == 'Linux' and platform_machine == 'x86_64'",
+  "nvidia-nccl-cu12==2.20.5 ; platform_system == 'Linux' and platform_machine == 'x86_64'",
+  "nvidia-nvtx-cu12==12.1.105 ; platform_system == 'Linux' and platform_machine == 'x86_64'",
+  "opt-einsum>=3.3 ; extra == 'opt-einsum'",
+  "optree>=0.9.1 ; extra == 'optree'",
   "sympy",
+  "triton==2.3.0 ; platform_system == 'Linux' and platform_machine == 'x86_64'",
   "typing-extensions>=4.8.0"
 ]
+provides-extra = ["opt-einsum", "optree"]
 
 [[tool.uv.dependency-metadata]]
 name = "torch-scatter"
