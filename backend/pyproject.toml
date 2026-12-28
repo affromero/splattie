@@ -187,6 +187,140 @@ extend-immutable-calls = ["fastapi.Body", "fastapi.Depends", "fastapi.Path", "fa
 # isolated build with its declared tooling, since it does not compile against torch.
 no-build-isolation-package = ["pytorch3d", "nvdiffrast", "simple-knn", "tetgen", "flash-attn"]
 
+# These entries let uv lock without torch, and without the hosts of kaolin and
+# torch-scatter, which Dependabot cannot reach. uv never compares them with the
+# packages. When a source below moves to another commit or wheel, copy its
+# version and requirements again from its setup.py, pyproject.toml or wheel
+# METADATA. tests/core/test_lock_metadata.py fails until that is done. Leave out
+# requires-python, because Dependabot overwrites it in uv.lock. uv ignores an
+# extra that is not listed here.
+[[tool.uv.dependency-metadata]]
+name = "accelerate"
+version = "1.14.0+security.1"
+requires-dist = [
+  "huggingface-hub>=0.21.0",
+  "numpy>=1.17",
+  "packaging>=20.0",
+  "psutil",
+  "pyyaml",
+  "safetensors>=0.4.3",
+  "torch>=2.0.0"
+]
+
+[[tool.uv.dependency-metadata]]
+name = "diffusers"
+version = "0.32.2+security.1"
+requires-dist = [
+  "filelock",
+  "huggingface-hub>=0.23.2",
+  "importlib-metadata",
+  "numpy",
+  "pillow",
+  "regex!=2019.12.17",
+  "requests",
+  "safetensors>=0.3.1"
+]
+
+[[tool.uv.dependency-metadata]]
+name = "flash-attn"
+version = "2.5.9.post1+security.1"
+requires-dist = ["einops", "torch"]
+
+[[tool.uv.dependency-metadata]]
+name = "kaolin"
+version = "0.18.0"
+requires-dist = [
+  "comm>=0.1.3",
+  "flask",
+  "ipycanvas",
+  "ipyevents",
+  "ipython ; python_version >= '3.9'",
+  "ipython<8.13 ; python_version < '3.9'",
+  "jupyter-client<8",
+  "numpy",
+  "pillow>=8.0.0",
+  "pybind11",
+  "pygltflib",
+  "scipy",
+  "tornado",
+  "tqdm>=4.51.0",
+  "usd-core",
+  "warp-lang"
+]
+
+[[tool.uv.dependency-metadata]]
+name = "nvdiffrast"
+version = "0.3.3"
+requires-dist = ["numpy"]
+
+[[tool.uv.dependency-metadata]]
+name = "pytorch3d"
+version = "0.7.9"
+requires-dist = ["iopath"]
+
+[[tool.uv.dependency-metadata]]
+name = "rembg"
+version = "2.0.69+security.2"
+requires-dist = [
+  "jsonschema",
+  "numpy",
+  "opencv-python-headless",
+  "pillow",
+  "pooch",
+  "pymatting",
+  "scikit-image",
+  "scipy",
+  "tqdm"
+]
+
+[[tool.uv.dependency-metadata]]
+name = "simple-knn"
+version = "1.0.0"
+requires-dist = []
+
+# Keep the version of the git source here. With the version of the Linux wheel,
+# uv would use this entry for the wheel too and drop the CUDA packages. uv takes
+# only one entry for a package from git, so the wheel cannot have its own.
+[[tool.uv.dependency-metadata]]
+name = "torch"
+version = "2.3.0+security.1"
+requires-dist = [
+  "filelock",
+  "fsspec",
+  "jinja2",
+  "mkl>=2021.1.1,<=2021.4.0 ; platform_system == 'Windows'",
+  "networkx",
+  "sympy",
+  "typing-extensions>=4.8.0"
+]
+
+[[tool.uv.dependency-metadata]]
+name = "torch-scatter"
+version = "2.1.2+pt23cu121"
+requires-dist = ["pytest ; extra == 'test'", "pytest-cov ; extra == 'test'"]
+provides-extra = ["test"]
+
+[[tool.uv.dependency-metadata]]
+name = "transformers"
+version = "4.46.3+security.1"
+requires-dist = [
+  "filelock",
+  "huggingface-hub>=0.23.2,<1.0",
+  "numpy>=1.17",
+  "packaging>=20.0",
+  "pyyaml>=5.1",
+  "regex!=2019.12.17",
+  "requests",
+  "safetensors>=0.4.1",
+  "tokenizers>=0.20,<0.21",
+  "tqdm>=4.27"
+]
+
+[[tool.uv.dependency-metadata]]
+name = "utils3d"
+version = "0.0.2"
+requires-dist = ["moderngl", "numpy", "plyfile", "scipy"]
+
 [tool.uv.extra-build-dependencies]
 pytorch3d = ["torch", "ninja", "setuptools"]
 nvdiffrast = ["torch", "setuptools"]
