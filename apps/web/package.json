@@ -21,7 +21,7 @@
     "onnxruntime-web": "^1.31.1",
     "react": "^19.1.0",
     "react-dom": "^19.3.1",
-    "three": "^0.187.0"
+    "three": "^0.188.0"
   },
   "devDependencies": {
     "@playwright/test": "^1.66.1",
