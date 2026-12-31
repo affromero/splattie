@@ -16,7 +16,7 @@
   },
   "version": "0.4.0",
   "overrides": {
-    "minimatch@^10.0.0": "11.0.10",
+    "minimatch@^10.0.0": "11.0.25",
     "braces": "https://github.com/affromero/braces/archive/ab55ec393269eeed9af90b2ae9a7c6faa41064df.tar.gz"
   },
   "devDependencies": {
